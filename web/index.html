@@ -726,7 +726,7 @@ function renderTiles(){
     const cp=act.reduce((a,t)=>a+tMins(t),0), cd=act.reduce((a,t)=>a+dMins(t),0);
     h+=`<button type="button" class="cc" data-cat="${k}" style="--cat:var(${CATS[k].v})" aria-label="Xem chi tiết ${CATS[k].label}">
       <span class="n">${CATS[k].label}</span><span class="c">${nd}<small>/${items.length} việc</small></span>
-      <span class="tr"><i style="width:${cp?cd/cp*100:0}%"></i></span><span class="h">${fmtH(cd)}/${fmtH(cp)}</span><span class="go">Chi tiết ›</span></button>`; }
+      <span class="tr"><i style="width:${cp?cd/cp*100:0}%"></i></span><span class="go">Chi tiết ›</span></button>`; }
   $("cgrid").innerHTML=h;
 }
 
