@@ -865,9 +865,10 @@ if(document.documentElement.classList.contains("desk")){
   const mk=c=>{ const d=document.createElement("div"); d.className="col "+c; cols.appendChild(d); return d; };
   const L=mk("colL"), M=mk("colM"), R=mk("colR");
   $("pageHead").after(cols);
-  for(const id of ["now","wkT","stT"]) { const e=sec(id); e&&L.appendChild(e); }
+  for(const id of ["now","wkT","stT","upSec","backlogSec"]) { const e=sec(id); e&&L.appendChild(e); }   // Sắp tới nằm dưới Tiến độ
   M.appendChild(sec("catSec")); M.appendChild(sec("lsT"));          // Hạng mục nằm trên Danh sách việc
-  for(const id of ["backlogSec","upSec"]) { const e=sec(id); e&&R.appendChild(e); }
+} else {
+  $("stT").closest("section").after($("upSec"));                     // điện thoại: Sắp tới ngay dưới Tiến độ
 }
 initCloud();
 </script>
