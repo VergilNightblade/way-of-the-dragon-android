@@ -400,7 +400,11 @@ html.phone .gdlg{max-height:calc(100% - 110px)}
 .gday{position:sticky;top:0;background:var(--bg);padding:6px 16px;font:500 12px var(--f-mono);color:var(--muted);border-top:1px solid var(--line)}
 .gday:first-child{border-top:0}
 .glist .mrow{border-top:0;border-bottom:1px solid var(--line)}
-.glist .mrow.ro{cursor:default}.glist .mrow.ro .ck{display:inline-flex;align-items:center;justify-content:center;pointer-events:none}
+.glist .mrow.ro{cursor:default;overflow:hidden;transition:opacity .6s ease,height .45s ease .25s,padding .45s ease .25s,border-width .45s ease .25s}
+.glist .mrow.ro .ck{display:inline-flex;align-items:center;justify-content:center}
+.glist .mrow.ticked .ck{background:var(--good);border-color:var(--good);color:#fff}
+.glist .mrow.ticked .ti{text-decoration:line-through;color:var(--muted)}
+.glist .mrow.leaving{opacity:0;height:0!important;padding-top:0;padding-bottom:0;border-bottom-width:0}
 .glist .mrow .ti small{display:block;font-size:12px;color:var(--muted);font-weight:400}
 .glist .mrow .ti small i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cat);margin-right:6px}
 </style>
@@ -691,16 +695,16 @@ let openGrp=null;
 function renderGrp(){
   if(!openGrp) return;
   const isCat=openGrp.startsWith("cat:"), ck=isCat?openGrp.slice(4):null;
-  const list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; const hrs=list.reduce((a,t)=>a+tMins(t),0);
+  let list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; if(openGrp==="all") list=list.filter(t=>t.status!=="done"); const hrs=list.reduce((a,t)=>a+tMins(t),0);
   $("gTitle").textContent = isCat ? CATS[ck].label : GRP[openGrp] + (filter?` · ${CATS[filter].label}`:"");
   if(isCat){ const nd=list.filter(t=>t.status==="done").length; $("gSub").textContent=`${list.length} việc · ${nd} đã xong`; }
-  else $("gSub").textContent = openGrp==="all" ? `${list.length} việc` : `${list.length} việc · ${fmtH(hrs)}`;
-  if(!list.length){ $("gList").innerHTML=`<li class="none">Không có việc nào.</li>`; return; }
+  else $("gSub").textContent = openGrp==="all" ? `${list.length} việc chưa xong` : `${list.length} việc · ${fmtH(hrs)}`;
+  if(!list.length){ $("gList").innerHTML=`<li class="none">${openGrp==="all"?"Đã xong hết mọi việc.":"Không có việc nào."}</li>`; return; }
   let h="", last="";
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
     const ro=openGrp==="all";
-    h+=`<li class="mrow ${t.status}${ro?" ro":""}" ${ro?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?`<span class="ck" aria-hidden="true">${t.status==="done"?"✓":""}</span>`:`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`}
+    h+=`<li class="mrow ${t.status}${ro?" ro":""}" ${ro?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?`<button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Hoàn thành: ${esc(t.title)}"></button>`:`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`}
       <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${grpLabel(t)}</span></li>`;
   }
   $("gList").innerHTML=h;
@@ -986,6 +990,12 @@ $("backBtn").addEventListener("click",()=>go(null));
 $("tiles").addEventListener("click",e=>{ const b=e.target.closest("[data-grp]"); if(b) openGroup(b.dataset.grp); });
 $("gModal").addEventListener("click",e=>{ if(e.target.id==="gModal") closeGroup(); });
 $("gList").addEventListener("click",e=>{
+  const dn=e.target.closest("[data-done]");
+  if(dn){ const li=dn.closest(".mrow"), t=tasks.get(dn.dataset.done); if(!t||li.classList.contains("leaving")) return;
+    dn.textContent="✓"; li.classList.add("ticked"); li.style.height=li.offsetHeight+"px"; void li.offsetHeight;
+    setTimeout(()=>li.classList.add("leaving"),250);
+    setTimeout(()=>{ for(const x of chainOf(t)) if(x.status!=="done") saveTask({...x,status:"done"}); },900);
+    return; }
   if(openGrp==="all") return;
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t){ closeGroup(); openDlg(t); } } });
