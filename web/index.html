@@ -260,11 +260,6 @@ html.desk .cal .ev{font-size:11px}
 
 <section class="sec" aria-labelledby="lsT">
   <div class="sechead"><h2 id="lsT">Danh sách việc</h2><span id="lsSub"></span></div>
-  <form class="quick" id="quickForm">
-    <input id="quickIn" placeholder="Nhập nhanh: 09:00-10:30 Họp giao ban" aria-label="Nhập nhanh một việc" autocomplete="off">
-    <button class="btn" type="submit">Thêm</button>
-  </form>
-  <div class="hint" id="quickHint">Gõ giờ bắt đầu-giờ kết thúc rồi tên việc. Trên trang hạng mục, việc mới vào đúng hạng mục đó; ở Tổng quan mặc định là Việc Công ty.</div>
   <ul class="list" id="list" aria-label="Các việc trong ngày"></ul>
 </section>
 
@@ -393,6 +388,8 @@ html.desk .cal .ev{font-size:11px}
 
 <style>
 .gdlg{padding:0;gap:0}
+html.phone .gdlg{max-height:calc(100% - 110px)}
+.glist:focus{outline:none}
 .ghead{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid var(--line)}
 .ghead h3{font-size:17px}.ghead p{margin:0;font-size:13px;color:var(--muted)}
 #gOpen{margin-left:auto;font-size:13px;padding:8px 12px;white-space:nowrap}
@@ -409,8 +406,8 @@ html.desk .cal .ev{font-size:11px}
 
 <div class="modal" id="gModal" hidden>
   <div class="dlg gdlg" role="dialog" aria-modal="true" aria-labelledby="gTitle">
-    <div class="ghead"><div><h3 id="gTitle"></h3><p id="gSub"></p></div><button class="btn" id="gOpen" type="button" hidden>Mở trang ›</button><button class="x" id="gClose" type="button" aria-label="Đóng">×</button></div>
-    <ul class="glist" id="gList"></ul>
+    <div class="ghead"><div><h3 id="gTitle"></h3><p id="gSub"></p></div></div>
+    <ul class="glist" id="gList" tabindex="-1"></ul>
   </div>
 </div>
 
@@ -695,7 +692,6 @@ function renderGrp(){
   const isCat=openGrp.startsWith("cat:"), ck=isCat?openGrp.slice(4):null;
   const list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; const hrs=list.reduce((a,t)=>a+tMins(t),0);
   $("gTitle").textContent = isCat ? CATS[ck].label : GRP[openGrp] + (filter?` · ${CATS[filter].label}`:"");
-  $("gOpen").hidden=!isCat; $("gOpen").dataset.cat=ck||"";
   if(isCat){ const nd=list.filter(t=>t.status==="done").length; $("gSub").textContent=`${list.length} việc · ${nd} đã xong`; }
   else $("gSub").textContent = `${list.length} việc · ${fmtH(hrs)}`;
   if(!list.length){ $("gList").innerHTML=`<li class="none">Không có việc nào.</li>`; return; }
@@ -703,12 +699,13 @@ function renderGrp(){
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
     h+=`<li class="mrow ${t.status}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
-      <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${STATUS[t.status]}</span></li>`;
+      <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${grpLabel(t)}</span></li>`;
   }
   $("gList").innerHTML=h;
 }
+const grpLabel = t => t.status==="done"?"Xong" : t.status==="skip"?"Bỏ qua" : t.date>today()?"Chưa làm":"Đang làm";
 const fmtDM = d => { const x=pdate(d); return `${x.getDate()}/${x.getMonth()+1}`; };
-function openGroup(k){ openGrp=k; renderGrp(); $("gModal").hidden=false; $("gList").scrollTop=0; setTimeout(()=>$("gClose").focus(),20); }
+function openGroup(k){ openGrp=k; renderGrp(); $("gModal").hidden=false; $("gList").scrollTop=0; setTimeout(()=>$("gList").focus(),20); }
 function closeGroup(){ openGrp=null; $("gModal").hidden=true; }
 function renderTiles(){
   // Tiến độ: toàn bộ việc đang có (mọi ngày), không phụ thuộc ngày đang xem hay giờ hiện tại
@@ -762,6 +759,7 @@ function renderList(){
   let h="";
   for(const k of Object.keys(CATS)){
     const arr=list.filter(t=>t.cat===k), done=arr.filter(t=>t.status==="done").length;
+    if(!arr.length) continue;
     h+=`<li class="lgroup" style="--cat:var(${CATS[k].v})"><div class="lghead"><i aria-hidden="true"></i><button type="button" class="lgname" data-gocat="${k}">${CATS[k].label}</button><span>${arr.length?`${done}/${arr.length} xong`:"0 việc"}</span></div>
       <ul class="list" aria-label="${CATS[k].label}">${arr.length?rows(arr,false):`<li class="lgempty">Chưa có ${CATS[k].label.toLowerCase()} trong ngày này.</li>`}</ul></li>`;
   }
@@ -982,10 +980,8 @@ $("list").addEventListener("click",e=>{
   const r=e.target.closest(".row"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); }
 });
 $("cgrid").addEventListener("click",e=>{ const b=e.target.closest("[data-cat]"); if(b) openGroup("cat:"+b.dataset.cat); });
-$("gOpen").addEventListener("click",()=>{ const k=$("gOpen").dataset.cat; closeGroup(); go(k); });
 $("backBtn").addEventListener("click",()=>go(null));
 $("tiles").addEventListener("click",e=>{ const b=e.target.closest("[data-grp]"); if(b) openGroup(b.dataset.grp); });
-$("gClose").addEventListener("click",closeGroup);
 $("gModal").addEventListener("click",e=>{ if(e.target.id==="gModal") closeGroup(); });
 $("gList").addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
@@ -999,15 +995,6 @@ $("wcal").addEventListener("click",e=>{
 });
 $("week").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
 $("addBtn").addEventListener("click",()=>{ setDrawer(false,true); const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
-$("quickForm").addEventListener("submit",e=>{
-  e.preventDefault(); const v=$("quickIn").value.trim(), hint=$("quickHint");
-  const m=v.match(/^(\d{1,2})(?:[:h.](\d{2}))?\s*[-–]\s*(\d{1,2})(?:[:h.](\d{2}))?\s+(.+)$/i);
-  if(!m){ hint.className="hint err"; hint.textContent="Chưa đúng cú pháp. Ví dụ: 14:00-15:30 Viết báo cáo"; return; }
-  const s=(+m[1])*60+(+(m[2]||0)), en=(+m[3])*60+(+(m[4]||0));
-  if(+m[1]>23||!(en>s)||en>1440){ hint.className="hint err"; hint.textContent="Giờ không hợp lệ: giờ kết thúc phải sau giờ bắt đầu."; return; }
-  if(saveTask({id:uid(),date:viewDate,title:m[5],start:s,end:en,cat:filter||"work",status:"todo",note:""})){
-    $("quickIn").value=""; hint.className="hint"; hint.textContent=`Đã thêm "${m[5]}" lúc ${hm(s)} vào ${CATS[filter||"work"].label}. Bấm vào dòng để đổi hạng mục.`; }
-});
 $("wkPrev").addEventListener("click",()=>{ viewDate=addDays(viewDate,-7); render(); });
 $("wkNext").addEventListener("click",()=>{ viewDate=addDays(viewDate,7); render(); });
 $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
