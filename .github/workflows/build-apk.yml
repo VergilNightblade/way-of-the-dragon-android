@@ -14,12 +14,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
       - name: Build
-        run: gradle --no-daemon assembleRelease
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon assembleRelease
       - name: Rename
         run: cp app/build/outputs/apk/release/app-release.apk WayOfTheDragon.apk
       - uses: actions/upload-artifact@v4
