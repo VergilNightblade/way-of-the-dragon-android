@@ -46,6 +46,9 @@ html.desk .top .trow{max-width:1536px;margin:0 auto;width:100%}
 html.desk .cols{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr) minmax(300px,360px);gap:28px;align-items:start}
 html.desk .col{display:flex;flex-direction:column;gap:22px;min-width:0}
 html.desk .colL,html.desk .colR{position:sticky;top:96px;max-height:calc((100vh - 110px) / var(--z,1));overflow-y:auto;scrollbar-width:thin;padding-bottom:8px}
+/* cột phải trống (trang Tổng quan) thì ẩn, cột giữa rộng ra */
+html.desk .colR:not(:has(> section:not([hidden]))){display:none}
+html.desk[data-cols="3"] .cols:not(:has(.colR > section:not([hidden]))){grid-template-columns:minmax(300px,360px) minmax(0,1fr)}
 html.desk[data-cols="2"] .cols{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}
 html.desk[data-cols="2"] .colR{grid-column:1;position:static;max-height:none;overflow:visible}
 html.desk[data-cols="2"] .colL{position:static;max-height:none;overflow:visible}
@@ -836,8 +839,8 @@ if(document.documentElement.classList.contains("desk")){
   const L=mk("colL"), M=mk("colM"), R=mk("colR");
   $("pageHead").after(cols);
   for(const id of ["now","wkT","stT"]) { const e=sec(id); e&&L.appendChild(e); }
-  M.appendChild(sec("lsT"));
-  for(const id of ["catSec","backlogSec","upSec"]) { const e=sec(id); e&&R.appendChild(e); }
+  M.appendChild(sec("catSec")); M.appendChild(sec("lsT"));          // Hạng mục nằm trên Danh sách việc
+  for(const id of ["backlogSec","upSec"]) { const e=sec(id); e&&R.appendChild(e); }
 }
 initCloud();
 </script>
