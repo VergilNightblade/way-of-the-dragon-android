@@ -20,6 +20,51 @@ h1,h2{margin:0;font-weight:600;text-wrap:balance}.mono{font-family:var(--f-mono)
 button,input,select,textarea{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>
+/* Bản APK (Android) = giao diện điện thoại; bản web = giao diện laptop. Tự co giãn theo độ phân giải. */
+(function(){
+  var de=document.documentElement, phone=!!window.AndroidApp;
+  de.classList.add(phone?"phone":"desk");
+  function fit(){
+    var w=window.innerWidth||de.clientWidth, z, cols=3;
+    if(phone){ z=Math.min(1.3,Math.max(0.85,w/390)); }
+    else{ z=Math.min(1.6,Math.max(0.8,w/1440)); var lw=w/z; cols= lw>=1180?3 : lw>=820?2 : 1; de.setAttribute("data-cols",cols); }
+    z=Math.round(z*1000)/1000; de.style.zoom=z; de.style.setProperty("--z",z);
+  }
+  fit(); window.addEventListener("resize",fit);
+})();
+</script>
+<style>
+/* ---------- điện thoại (APK) ---------- */
+html.phone .page{max-width:none}
+html.phone .drawer{max-height:calc((100dvh - 130px) / var(--z,1))}
+/* ---------- laptop (web) ---------- */
+html.desk body{font-size:15px}
+html.desk .page{max-width:1600px;padding:0 32px 40px;gap:22px}
+html.desk .top{margin:0 -32px;padding:14px 32px}
+html.desk .top .trow{max-width:1536px;margin:0 auto;width:100%}
+html.desk .cols{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr) minmax(300px,360px);gap:28px;align-items:start}
+html.desk .col{display:flex;flex-direction:column;gap:22px;min-width:0}
+html.desk .colL,html.desk .colR{position:sticky;top:96px;max-height:calc((100vh - 110px) / var(--z,1));overflow-y:auto;scrollbar-width:thin;padding-bottom:8px}
+html.desk[data-cols="2"] .cols{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}
+html.desk[data-cols="2"] .colR{grid-column:1;position:static;max-height:none;overflow:visible}
+html.desk[data-cols="2"] .colL{position:static;max-height:none;overflow:visible}
+html.desk[data-cols="2"] .colM{grid-column:2;grid-row:1 / span 2}
+html.desk[data-cols="1"] .cols{grid-template-columns:minmax(0,1fr)}
+html.desk[data-cols="1"] .colL,html.desk[data-cols="1"] .colR{position:static;max-height:none;overflow:visible}
+html.desk .phead{flex-direction:row;align-items:center;gap:16px;padding:16px 20px}
+html.desk .phead h1{font-size:26px}
+html.desk .phead p{margin-left:auto}
+html.desk .mbtn{left:24px;bottom:24px}
+html.desk .drawer{left:24px;bottom:94px;width:280px;max-height:calc((100vh - 120px) / var(--z,1))}
+html.desk .modal{align-items:center;padding:24px}
+html.desk .dlg{border-radius:20px;width:min(560px,100%);max-height:calc((100vh - 48px) / var(--z,1));padding:24px}
+html.desk .gdlg{padding:0;width:min(680px,100%)}
+html.desk .auth .authcard{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:32px 28px}
+html.desk .list .row{cursor:pointer}
+html.desk .list .row:hover{background:color-mix(in oklab,var(--t300) 7%,transparent)}
+html.desk .tile:hover,html.desk .cgrid > *:hover,html.desk .day:hover{border-color:var(--t400)}
+</style>
 </head>
 <body>
 
@@ -780,6 +825,16 @@ function tick(){
 
 filter = BY_SLUG[location.hash.slice(1)] || null;
 render(); tick(); setInterval(tick,1000);
+if(document.documentElement.classList.contains("desk")){
+  const sec=id=>{ const e=$(id); return e && (e.tagName==="SECTION"?e:e.closest("section")); };
+  const cols=document.createElement("div"); cols.className="cols";
+  const mk=c=>{ const d=document.createElement("div"); d.className="col "+c; cols.appendChild(d); return d; };
+  const L=mk("colL"), M=mk("colM"), R=mk("colR");
+  $("pageHead").after(cols);
+  for(const id of ["now","wkT","stT"]) { const e=sec(id); e&&L.appendChild(e); }
+  M.appendChild(sec("lsT"));
+  for(const id of ["catSec","backlogSec","upSec"]) { const e=sec(id); e&&R.appendChild(e); }
+}
 initCloud();
 </script>
 </body>
