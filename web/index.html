@@ -203,7 +203,7 @@ html.desk .cal .ev{font-size:11px}
 .tile.good .v{color:var(--good)}.tile.bad .v{color:var(--bad)}
 </style>
 <section class="sec" aria-labelledby="stT">
-  <div class="sechead"><h2 id="stT">Tiến độ</h2><span id="stSub"></span></div>
+  <div class="sechead"><h2 id="stT">Công việc</h2><span id="stSub"></span></div>
   <div class="tiles" id="tiles"></div>
 </section>
 
@@ -695,7 +695,7 @@ let openGrp=null;
 function renderGrp(){
   if(!openGrp) return;
   const isCat=openGrp.startsWith("cat:"), ck=isCat?openGrp.slice(4):null;
-  let list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; if(openGrp==="all") list=list.filter(t=>t.status!=="done"); const hrs=list.reduce((a,t)=>a+tMins(t),0);
+  let list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; if(openGrp==="all") list=list.filter(t=>t.status==="todo"||t.status==="doing"); const hrs=list.reduce((a,t)=>a+tMins(t),0);
   $("gTitle").textContent = isCat ? CATS[ck].label : GRP[openGrp] + (filter?` · ${CATS[filter].label}`:"");
   if(isCat){ const nd=list.filter(t=>t.status==="done").length; $("gSub").textContent=`${list.length} việc · ${nd} đã xong`; }
   else $("gSub").textContent = openGrp==="all" ? `${list.length} việc chưa xong` : `${list.length} việc · ${fmtH(hrs)}`;
@@ -719,7 +719,7 @@ function renderTiles(){
   $("stSub").textContent = filter ? `Toàn bộ ${CATS[filter].label.toLowerCase()}` : "Toàn bộ dữ liệu";
   const tile=(k,v,label,extra)=>`<button type="button" class="tile" data-grp="${k}"><span class="v">${v}</span><span class="k">${label}</span>${extra||""}</button>`;
   $("tiles").innerHTML=
-    tile("all",g.all.length,"Tất cả việc",`<span class="tb" title="${pct}% hoàn thành theo giờ"><i style="width:${pct}%"></i></span>`)+
+    tile("all",g.all.filter(t=>t.status==="todo"||t.status==="doing").length,"Tất cả việc",`<span class="tb" title="${pct}% hoàn thành theo giờ"><i style="width:${pct}%"></i></span>`)+
     tile("done",g.done.length,"Đã xong");
   if(filter) return;
   // Hạng mục: toàn bộ việc đang có, không phụ thuộc ngày đang xem
