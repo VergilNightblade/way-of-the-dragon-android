@@ -39,12 +39,12 @@ import java.util.concurrent.Executors;
 
 /**
  * Way of the Dragon – bản Android.
- * Trang app (assets/www/index.html) chạy trong WebView; dữ liệu công việc được ghi vào
- * file tasks.json trong bộ nhớ riêng của app trên điện thoại (không cần mạng).
+ * Trang app (thư mục web/, dùng chung với bản GitHub Pages) chạy trong WebView.
+ * Dữ liệu lưu trên máy (tasks.json) và đồng bộ với Supabase khi có mạng.
  */
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "file:///android_asset/www/index.html";
+    private static final String START_URL = "file:///android_asset/index.html";
     private static final int REQ_FILE = 41;
     private static final int TEAL = Color.rgb(0, 77, 64);
 

@@ -34,7 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.1.${{ github.run_number }}"
+          TAG="v2.0.${{ github.run_number }}"
           gh release create "$TAG" WayOfTheDragon.apk --title "Way of the Dragon $TAG" --notes "Tải WayOfTheDragon.apk bên dưới rồi mở trên điện thoại để cài." --latest
           mkdir /tmp/apkbr && cp WayOfTheDragon.apk /tmp/apkbr/ && cd /tmp/apkbr
           git init -q -b apk && git add WayOfTheDragon.apk
