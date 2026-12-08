@@ -164,7 +164,8 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .cal .ch em{display:block;font:500 10px var(--f-mono);font-style:normal;color:var(--ink);margin-top:3px}
 .cal .ch .mini{display:block;height:3px;margin:4px 6px 0}
 .cal .ch.sel{color:var(--accent)}.cal .ch.td small{color:var(--accent);opacity:1}
-.cal .bg{grid-row:2/-1;border-radius:7px;background:color-mix(in oklab,var(--bg) 60%,transparent);cursor:copy;min-height:120px}
+.cal .bg{grid-row:2/-1;border-radius:7px;background:color-mix(in oklab,var(--bg) 60%,transparent);min-height:120px;pointer-events:none}
+.cal .ch.off{cursor:default;pointer-events:none}
 .cal .bg.sel{background:color-mix(in oklab,var(--accent) 12%,var(--bg))}
 .cal .bg.td{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 45%,transparent)}
 .cal .ev{position:relative;z-index:1;margin:0 1px;border:0;border-left:3px solid var(--cat);border-radius:5px;padding:3px 4px;overflow:hidden;cursor:pointer;text-align:left;min-width:0;
@@ -811,8 +812,10 @@ function renderWeekTable(mon){
     for(let i=it.a;i<it.a+it.n;i++) lanes[k][i]=true; it.lane=k; }
   let h="";
   days.forEach((d,i)=>{ const dd=pdate(d), st=stats(d), p=st.plan?Math.round(st.done/st.plan*100):0, cls=(d===viewDate?" sel":"")+(d===today()?" td":"");
-    h+=`<button type="button" class="ch${cls}" style="grid-column:${i+1}" data-day="${d}" aria-label="${WD[dd.getDay()]} ${dd.getDate()}/${dd.getMonth()+1}: ${st.plan?p+"% xong":"trống"}">${WD[dd.getDay()]}<small>${dd.getDate()}/${dd.getMonth()+1}</small><em>${st.plan?p+"%":"–"}</em><span class="mini"><i style="width:${p}%"></i></span></button>`;
-    h+=`<div class="bg${cls}" style="grid-column:${i+1}" data-cday="${d}" aria-hidden="true"></div>`; });
+    const has=dayTasks(d).some(t=>!filter||t.cat===filter);
+    h+= !has ? `<div class="ch off${cls}" style="grid-column:${i+1}" aria-label="${WD[dd.getDay()]} ${dd.getDate()}/${dd.getMonth()+1}: không có việc">${WD[dd.getDay()]}<small>${dd.getDate()}/${dd.getMonth()+1}</small><em>–</em><span class="mini"><i style="width:0"></i></span></div>`
+       : `<button type="button" class="ch${cls}" style="grid-column:${i+1}" data-day="${d}" aria-label="${WD[dd.getDay()]} ${dd.getDate()}/${dd.getMonth()+1}: ${st.plan?p+"% xong":"trống"}">${WD[dd.getDay()]}<small>${dd.getDate()}/${dd.getMonth()+1}</small><em>${st.plan?p+"%":"–"}</em><span class="mini"><i style="width:${p}%"></i></span></button>`;
+    h+=`<div class="bg${cls}" style="grid-column:${i+1}" aria-hidden="true"></div>`; });
   const dm=d=>{ const x=pdate(d); return `${x.getDate()}/${x.getMonth()+1}`; }, end=t=>t.end>=1440?"24:00":hm(t.end);
   for(const it of items){
     const f=it.first, l=it.lastS, multi=it.ch.length>1;
@@ -822,7 +825,7 @@ function renderWeekTable(mon){
       title="${esc(f.title)} · ${tm} · ${CATS[f.cat].label}">${it.cl?"‹ ":""}<span class="tt">${esc(f.title)}</span><span class="tm">${tm}</span></button>`;
   }
   const el=$("wcal"); el.innerHTML=h; el.style.gridTemplateRows=`auto repeat(${Math.max(3,lanes.length)},minmax(34px,auto))`;
-  $("calLeg").innerHTML=Object.entries(CATS).filter(([k])=>!filter||filter===k).map(([k,c])=>`<span style="--cat:var(${c.v})"><i></i>${c.label}</span>`).join("")+`<span>· Bấm ô trống để thêm việc</span>`;
+  $("calLeg").innerHTML=Object.entries(CATS).filter(([k])=>!filter||filter===k).map(([k,c])=>`<span style="--cat:var(${c.v})"><i></i>${c.label}</span>`).join("")+"";
 }
 
 function renderDrawer(){
@@ -995,8 +998,6 @@ for(const id of ["backlog","upcoming"]) $(id).addEventListener("click",e=>{
 $("wcal").addEventListener("click",e=>{
   const ev=e.target.closest(".ev"); if(ev){ const t=tasks.get(ev.dataset.id); if(t) openDlg(t,true); return; }
   const ch=e.target.closest("[data-day]"); if(ch){ viewDate=ch.dataset.day; render(); return; }
-  const col=e.target.closest("[data-cday]"); if(col){ const d=col.dataset.cday, m=d===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):480;
-    openDlg({date:d,start:m,end:Math.min(1440,m+60)}); }
 });
 $("week").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
 $("addBtn").addEventListener("click",()=>{ setDrawer(false,true); const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
