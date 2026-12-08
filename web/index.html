@@ -314,6 +314,9 @@ html.desk .cal .ev{font-size:11px}
 .more{display:flex;flex-direction:column;gap:12px}.more[hidden]{display:none}
 .ffs{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:12px}
 .acts[hidden]{display:none}
+#fEdit[hidden]{display:none}
+#fViewActs{justify-content:flex-end}#fViewActs:has(#fEdit:not([hidden])){justify-content:space-between}
+.ck.ro{cursor:default}
 .btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:9px}
 .dlg.ro .ffs input,.dlg.ro .ffs select,.dlg.ro .ffs textarea{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background:color-mix(in oklab,var(--bg) 55%,var(--surface));border-color:transparent;cursor:default;appearance:none;-webkit-appearance:none}
 .dlg.ro .ffs input::-webkit-calendar-picker-indicator{display:none}
@@ -716,7 +719,7 @@ function renderGrp(){
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
     const ro=openGrp==="all"||openGrp==="done", isD=openGrp==="done";
-    h+=`<li class="mrow ${t.status}${ro?" ro":""}" ${ro?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?(isD?`<button class="ck" type="button" data-undo="${esc(t.id)}" aria-label="Bỏ hoàn thành: ${esc(t.title)}">✓</button>`:`<button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Hoàn thành: ${esc(t.title)}"></button>`):`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`}
+    h+=`<li class="mrow ${t.status}${ro?" ro":""}" ${ro?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?(isD?`<button class="ck" type="button" data-undo="${esc(t.id)}" aria-label="Bỏ hoàn thành: ${esc(t.title)}">✓</button>`:`<button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Hoàn thành: ${esc(t.title)}"></button>`):(filter?`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`:`<span class="ck ro" aria-hidden="true">${t.status==="done"?"✓":""}</span>`)}
       <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${grpLabel(t)}</span></li>`;
   }
   $("gList").innerHTML=h;
@@ -763,7 +766,7 @@ function renderList(){
         `<span class="st">${t.status==="todo"?dur(t.end-t.start):STATUS[t.status]}</span>`;
       const sub = showCat ? `<small><i></i>${CATS[t.cat].label}${t.note?" · "+esc(t.note):""}</small>` : (t.note?`<small>${esc(t.note)}</small>`:"");
       h+=`<li class="row ${t.status}${cur?" cur":""}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})">
-        <button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
+        ${filter?`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`:`<span class="ck ro" aria-hidden="true">${t.status==="done"?"✓":""}</span>`}
         <span class="tm">${hm(t.start)}–${hm(t.end)}</span>
         <span class="ti">${esc(t.title)}${sub}</span>${st}</li>`;
     }
@@ -900,9 +903,9 @@ $("fEDate").addEventListener("change",spanHint);
 $("fStatus").innerHTML=Object.entries(STATUS).map(([k,s])=>`<option value="${k}">${s}</option>`).join("");
 function setView(ro){
   $("dlg").classList.toggle("ro",ro); $("fFs").disabled=ro;
-  $("fViewActs").hidden=!ro; $("fEditActs").hidden=ro;
+  $("fViewActs").hidden=!ro; $("fEditActs").hidden=ro; $("fEdit").hidden=!filter;
   $("fNoteL").classList.toggle("nonote",!$("fNote").value.trim());
-  if(ro){ $("dlgTitle").textContent="Chi tiết việc"; setTimeout(()=>$("fEdit").focus(),20); }
+  if(ro){ $("dlgTitle").textContent="Chi tiết việc"; setTimeout(()=>(filter?$("fEdit"):$("fClose")).focus(),20); }
   else { $("dlgTitle").textContent="Sửa việc"; setTimeout(()=>$("fTitle").focus(),20); }
 }
 function openDlg(t,view){
@@ -919,6 +922,7 @@ function openDlg(t,view){
   $("fMore").hidden=isNew;
   $("fDel").hidden=isNew; $("fDel").textContent="Xoá"; delArmed=false; $("fErr").textContent="";
   $("modal").hidden=false;
+  if(!isNew && !filter) view=true;
   if(view && !isNew) setView(true);
   else { $("dlg").classList.remove("ro"); $("fFs").disabled=false; $("fViewActs").hidden=true; $("fEditActs").hidden=false; setTimeout(()=>$("fTitle").focus(),20); }
 }
@@ -995,7 +999,7 @@ $("list").addEventListener("click",e=>{
   const gc=e.target.closest("[data-gocat]"); if(gc){ go(gc.dataset.gocat); return; }
   if(e.target.closest("#useSample")){ for(const [s,en,ti,c] of SAMPLE) saveTask({id:uid(),date:viewDate,title:ti,start:s,end:en,cat:c,status:"todo",note:""}); return; }
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
-  const r=e.target.closest(".row"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); }
+  const r=e.target.closest(".row"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t,!filter); }
 });
 $("cgrid").addEventListener("click",e=>{ const b=e.target.closest("[data-cat]"); if(b) openGroup("cat:"+b.dataset.cat); });
 $("backBtn").addEventListener("click",()=>go(null));
@@ -1011,7 +1015,7 @@ $("gList").addEventListener("click",e=>{
     return; }
   if(openGrp==="all"||openGrp==="done") return;
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
-  const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t){ closeGroup(); openDlg(t); } } });
+  const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t){ closeGroup(); openDlg(t,!filter); } } });
 for(const id of ["backlog","upcoming"]) $(id).addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); } });
