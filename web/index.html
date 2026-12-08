@@ -49,6 +49,15 @@ html.desk .top .trow{max-width:1536px;margin:0 auto;width:100%}
 html.desk .cols{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr) minmax(300px,360px);gap:28px;align-items:start}
 html.desk .col{display:flex;flex-direction:column;gap:22px;min-width:0}
 html.desk .colL,html.desk .colR{position:sticky;top:96px;max-height:calc((100vh - 110px) / var(--z,1));overflow-y:auto;scrollbar-width:thin;padding-bottom:8px}
+/* con lăn cột trái nằm giữa khe 28px giữa hai cột: thanh 8px, cách nội dung 10px */
+html.desk .colL{scrollbar-gutter:stable}
+html.desk[data-cols="3"] .colL{padding-right:10px;margin-right:-18px}
+html.desk .colL::-webkit-scrollbar,html.desk .colR::-webkit-scrollbar{width:8px}
+html.desk .colL::-webkit-scrollbar-track,html.desk .colR::-webkit-scrollbar-track{background:transparent}
+html.desk .colL::-webkit-scrollbar-thumb,html.desk .colR::-webkit-scrollbar-thumb{background:color-mix(in oklab,var(--t300) 45%,transparent);border-radius:8px}
+html.desk .colL::-webkit-scrollbar-thumb:hover,html.desk .colR::-webkit-scrollbar-thumb:hover{background:var(--t300)}
+html.desk .colL::-webkit-scrollbar-button,html.desk .colR::-webkit-scrollbar-button{display:none}
+@supports selector(::-webkit-scrollbar){ html.desk .colL,html.desk .colR{scrollbar-width:auto} }
 /* cột phải trống (trang Tổng quan) thì ẩn, cột giữa rộng ra */
 html.desk .colR:not(:has(> section:not([hidden]))){display:none}
 html.desk[data-cols="3"] .cols:not(:has(.colR > section:not([hidden]))){grid-template-columns:minmax(300px,360px) minmax(0,1fr)}
