@@ -717,9 +717,7 @@ function renderTiles(){
   const tile=(k,v,label,extra)=>`<button type="button" class="tile" data-grp="${k}"><span class="v">${v}</span><span class="k">${label}</span>${extra||""}</button>`;
   $("tiles").innerHTML=
     tile("all",g.all.length,"Tất cả việc",`<span class="tb" title="${pct}% hoàn thành theo giờ"><i style="width:${pct}%"></i></span>`)+
-    tile("done",g.done.length,`Đã xong · ${pct}%`)+
-    tile("doing",g.doing.length,"Đang làm")+
-    tile("todo",g.todo.length,`Chưa làm${g.skip.length?` · ${g.skip.length} bỏ qua`:""}`);
+    tile("done",g.done.length,"Đã xong");
   if(filter) return;
   // Hạng mục: toàn bộ việc đang có, không phụ thuộc ngày đang xem
   let h="";
