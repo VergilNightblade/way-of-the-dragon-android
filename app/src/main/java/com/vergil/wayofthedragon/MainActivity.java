@@ -33,10 +33,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Iterator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -55,7 +52,6 @@ public class MainActivity extends Activity {
     private View statusPad, navPad;
     private ValueCallback<Uri[]> fileCallback;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final ExecutorService net = Executors.newFixedThreadPool(2);
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     @Override
@@ -169,7 +165,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         io.shutdown();
-        net.shutdownNow();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }
@@ -258,38 +253,6 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "ERR:" + e.getMessage();
             }
-        }
-
-        /** Gọi API AI (chỉ Anthropic / OpenAI) bằng key người dùng tự nhập trong app. */
-        @JavascriptInterface
-        public void http(final String id, final String url, final String headersJson, final String body) {
-            net.execute(() -> {
-                int code = 0;
-                String text;
-                try {
-                    URL u = new URL(url);
-                    String host = u.getHost();
-                    if (!"https".equals(u.getProtocol()) || !("api.anthropic.com".equals(host) || "api.openai.com".equals(host)))
-                        throw new Exception("địa chỉ không được phép");
-                    HttpURLConnection c = (HttpURLConnection) u.openConnection();
-                    c.setRequestMethod("POST");
-                    c.setConnectTimeout(20000);
-                    c.setReadTimeout(110000);
-                    c.setDoOutput(true);
-                    JSONObject h = new JSONObject(headersJson == null ? "{}" : headersJson);
-                    Iterator<String> it = h.keys();
-                    while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); }
-                    try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
-                    code = c.getResponseCode();
-                    InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-                    text = in == null ? "" : readAll(in);
-                    c.disconnect();
-                } catch (Exception e) {
-                    text = "{\"error\":{\"message\":" + JSONObject.quote("Lỗi kết nối: " + e.getMessage()) + "}}";
-                }
-                final String js = "window.__nativeHttp&&window.__nativeHttp(" + JSONObject.quote(id) + "," + code + "," + JSONObject.quote(text) + ")";
-                ui.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
-            });
         }
     }
 }

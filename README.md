@@ -16,7 +16,3 @@ File nằm ở `app/build/outputs/apk/`.
 Chép file APK vào máy → mở → cho phép "Cài ứng dụng không rõ nguồn gốc" khi được hỏi → Cài đặt.
 Khi cập nhật bản mới, cài đè lên bản cũ; dữ liệu được giữ nguyên.
 (Gỡ cài đặt app sẽ xoá dữ liệu – hãy "Sao lưu ra file" trước.)
-
-## Trợ lý AI
-Bấm ⚙ trong cửa sổ Trợ lý AI, tự nhập API key Claude (console.anthropic.com) hoặc OpenAI
-(platform.openai.com). Key chỉ lưu trên máy; app chỉ gửi tới api.anthropic.com / api.openai.com.
