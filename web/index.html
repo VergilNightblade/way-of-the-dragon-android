@@ -696,7 +696,7 @@ function renderGrp(){
   const list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; const hrs=list.reduce((a,t)=>a+tMins(t),0);
   $("gTitle").textContent = isCat ? CATS[ck].label : GRP[openGrp] + (filter?` · ${CATS[filter].label}`:"");
   $("gOpen").hidden=!isCat; $("gOpen").dataset.cat=ck||"";
-  if(isCat){ const nd=list.filter(t=>t.status==="done").length; $("gSub").textContent=`${list.length} việc · ${nd} đã xong · ${fmtH(hrs)}`; }
+  if(isCat){ const nd=list.filter(t=>t.status==="done").length; $("gSub").textContent=`${list.length} việc · ${nd} đã xong`; }
   else $("gSub").textContent = `${list.length} việc · ${fmtH(hrs)}`;
   if(!list.length){ $("gList").innerHTML=`<li class="none">Không có việc nào.</li>`; return; }
   let h="", last="";
