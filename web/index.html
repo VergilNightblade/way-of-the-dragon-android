@@ -8,8 +8,6 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="icon" href="logo.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="config.js"></script>
-<script src="vendor/supabase.js"></script>
 <style>
 /* Plan: một cột kiểu điện thoại, cuộn dọc. Một theme tối cố định: nền đen, header dark teal, dải teal 50→900 làm màu nhấn; đỏ chỉ dùng cho "Trễ". */
 :root{--t50:#e0f2f1;--t100:#b2dfdb;--t200:#80cbc4;--t300:#4db6ac;--t400:#26a69a;--t500:#009688;--t600:#00897b;--t700:#00796b;--t800:#00695c;--t900:#004d40;
@@ -239,6 +237,8 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .authcard p{margin:0 0 6px;color:var(--muted);font-size:14px;line-height:1.5}
 .authcard input{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);color:var(--ink);font:16px/1.3 inherit;font-family:inherit;min-height:48px}
 .authcard input:focus{outline:2px solid var(--t400);outline-offset:1px}
+.aulbl{text-align:left;font-size:12px;color:var(--muted);font-weight:600;margin:4px 0 -4px}
+.auhint{font-size:12px!important;margin:0!important;text-align:left}
 .authcard .btn{min-height:48px;font-weight:600;border-radius:12px}
 .authcard .btn:disabled{opacity:.6}
 .dlabel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;padding:12px 16px 2px}
@@ -270,11 +270,13 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
   <form class="authcard" id="authForm" novalidate>
     <img class="authlogo" src="logo.png" alt="" width="64" height="64">
     <h2>Way of the Dragon</h2>
-    <p>Đăng nhập để dùng chung dữ liệu giữa laptop và điện thoại.</p>
-    <input id="auEmail" type="email" autocomplete="username" inputmode="email" placeholder="Email" aria-label="Email" required>
-    <input id="auPass" type="password" autocomplete="current-password" placeholder="Mật khẩu (ít nhất 6 ký tự)" aria-label="Mật khẩu" minlength="6" required>
-    <button class="btn dark" type="submit" id="auGo">Đăng nhập</button>
-    <button class="btn" type="button" id="auSignup">Tạo tài khoản mới</button>
+    <p>Kết nối kho dữ liệu GitHub để dùng chung giữa laptop và điện thoại.</p>
+    <label class="aulbl" for="auRepo">Repo dữ liệu</label>
+    <input id="auRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="tài-khoản/tên-repo" aria-describedby="auHint">
+    <label class="aulbl" for="auTok">Mã truy cập GitHub</label>
+    <input id="auTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+    <p class="auhint" id="auHint">Mã chỉ lưu trên thiết bị này. Không gửi mã cho ai.</p>
+    <button class="btn dark" type="submit" id="auGo">Kết nối</button>
     <div class="dsmsg" id="auMsg" role="status"></div>
     <button class="btn link" type="button" id="auLocal">Dùng tạm, không đồng bộ</button>
   </form>
@@ -357,8 +359,7 @@ const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"
   note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
-/* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ lên Supabase ===== */
-const CFG = window.WOTD_CONFIG || {};
+/* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
 const NATIVE = (window.AndroidApp && typeof window.AndroidApp.readData==="function") ? window.AndroidApp : null;
 const LS_DIRTY="planner.dirty.v1", LS_ACCT="planner.acct.v1", LS_MODE="planner.mode.v1", LS_SYNC="planner.lastsync.v1";
 const mergeIn = list => { for(const t0 of list){ try{ const c=clean(t0), cur=tasks.get(c.id); if(!cur||c.updatedAt>=cur.updatedAt) tasks.set(c.id,c); }catch(e){} } };
@@ -371,101 +372,131 @@ window.addEventListener("pagehide",()=>{ if(NATIVE){ clearTimeout(nativeT); try{
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
 const setStore = (t,bad) => { $("store").textContent=t; $("store").className="store"+(bad?" err":""); };
 
-let sb=null, sess=null, chan=null, syncing=false, syncAgain=false, syncErr="", lastSync=lsGet(LS_SYNC,0), flushT=null, authShown=false;
+const GH_DEF = {repo:"VergilNightblade/wotd-data", path:"data.json"};
+const LS_GH="planner.gh.v1";
+let gh = lsGet(LS_GH,null);              // {repo, token, path}
+let syncing=false, syncAgain=false, syncErr="", lastSync=lsGet(LS_SYNC,0), flushT=null, authShown=false, remoteEtag="";
 let dirty=new Set(lsGet(LS_DIRTY,[]));
 const saveDirty = () => lsSet(LS_DIRTY,[...dirty]);
-const cloudCfg = () => !!(CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase);
-const cloudOn = () => !!(sb && sess);
+const cloudOn = () => !!(gh && gh.repo && gh.token);
 store = {mode:"device", save:t=>{ tasks.set(t.id,t); cacheLocal(); dirty.add(t.id); saveDirty(); queueSync(); }};
-function queueSync(ms){ clearTimeout(flushT); flushT=setTimeout(syncNow, ms==null?400:ms); }
+function queueSync(ms){ clearTimeout(flushT); flushT=setTimeout(syncNow, ms==null?1500:ms); }
 
-function mergeRow(r){
-  let c; try{ c=clean({...(r.data||{}), id:r.id, updatedAt:+r.updated_at, deleted:!!r.deleted}); }catch(e){ return false; }
-  const cur=tasks.get(c.id);
-  if(cur && cur.updatedAt>=c.updatedAt) return false;
-  tasks.set(c.id,c); if(dirty.delete(c.id)) saveDirty(); return true;
+/* ---- GitHub API ---- */
+const ghUrl = (path) => `https://api.github.com/repos/${gh.repo}${path}`;
+async function ghFetch(path, opt){
+  opt=opt||{}; const h=Object.assign({"Accept":"application/vnd.github+json","Authorization":"Bearer "+gh.token,"X-GitHub-Api-Version":"2022-11-28"}, opt.headers||{});
+  let r; try{ r=await fetch(ghUrl(path),{method:opt.method||"GET",headers:h,body:opt.body,cache:"no-store"}); }
+  catch(e){ const x=new Error("Không kết nối được GitHub (mất mạng?)"); x.net=true; throw x; }
+  return r;
 }
-async function pushDirty(){
-  const ids=[...dirty]; 
-  for(let i=0;i<ids.length;i+=200){
-    const rows=ids.slice(i,i+200).map(id=>tasks.get(id)).filter(Boolean).map(t=>({id:t.id,data:t,updated_at:t.updatedAt,deleted:!!t.deleted}));
-    if(!rows.length) continue;
-    const {error}=await sb.rpc("upsert_tasks",{rows}); if(error) throw error;
-    for(const r of rows){ const cur=tasks.get(r.id); if(!cur||cur.updatedAt===r.updated_at) dirty.delete(r.id); }
-    saveDirty();
-  }
-  for(const id of ids) if(!tasks.has(id)) dirty.delete(id);
-  saveDirty();
+async function ghErr(r){
+  let m=""; try{ m=(await r.json()).message||""; }catch(e){}
+  if(r.status===401) return "Mã truy cập sai hoặc đã hết hạn.";
+  if(r.status===403) return /rate limit/i.test(m) ? "GitHub tạm giới hạn lượt gọi, thử lại sau." : "Mã truy cập chưa có quyền Contents: Read and write cho repo này.";
+  if(r.status===404) return "Không thấy repo dữ liệu (sai tên, hoặc mã chưa được cấp quyền vào repo).";
+  return `GitHub báo lỗi ${r.status}${m?": "+m:""}`;
 }
-async function pullAll(){
-  let from=0, changed=false; const size=1000;
-  for(;;){
-    const {data,error}=await sb.from("tasks").select("id,data,updated_at,deleted").order("id").range(from,from+size-1);
-    if(error) throw error;
-    for(const r of data) changed = mergeRow(r) || changed;
-    if(data.length<size) break; from+=size;
+const b64enc = str => { const b=new TextEncoder().encode(str); let s=""; for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); };
+const b64dec = b64 => { const bin=atob(b64.replace(/\s/g,"")); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new TextDecoder().decode(u); };
+async function readRemote(){                       // -> {tasks:[], sha} | null khi chưa có file
+  const r=await ghFetch(`/contents/${gh.path||GH_DEF.path}`);
+  if(r.status===404){
+    const rr=await ghFetch(""); if(!rr.ok) throw new Error(await ghErr(rr));
+    return {tasks:[], sha:null};
   }
-  if(changed){ cacheLocal(); render(); }
+  if(!r.ok) throw new Error(await ghErr(r));
+  const j=await r.json(); let txt;
+  if(j.content && j.encoding==="base64") txt=b64dec(j.content);
+  else { const br=await ghFetch(`/git/blobs/${j.sha}`); if(!br.ok) throw new Error(await ghErr(br)); const bj=await br.json(); txt=b64dec(bj.content); }
+  let data; try{ data=JSON.parse(txt||"[]"); }catch(e){ throw new Error("File dữ liệu trên GitHub bị hỏng (không đọc được JSON)."); }
+  return {tasks: Array.isArray(data)?data:(data.tasks||[]), sha:j.sha};
+}
+const devName = () => NATIVE ? "android" : "web";
+function serialize(list){
+  const arr=[...list].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start-b.start||(a.id<b.id?-1:1));
+  return '{"version":1,"app":"way-of-the-dragon","tasks":[\n'+arr.map(t=>JSON.stringify(t)).join(",\n")+'\n]}\n';
+}
+async function writeRemote(list, sha){
+  const body={message:`sync từ ${devName()} – ${new Date().toISOString()}`, content:b64enc(serialize(list))};
+  if(sha) body.sha=sha;
+  const r=await ghFetch(`/contents/${gh.path||GH_DEF.path}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.status===409||r.status===422){ const e=new Error("conflict"); e.conflict=true; throw e; }
+  if(!r.ok) throw new Error(await ghErr(r));
+}
+function mergeRemote(list){                       // bản nào updatedAt mới hơn thì thắng, theo từng việc
+  let changed=false;
+  for(const t0 of list){ let c; try{ c=clean(t0); }catch(e){ continue; } if(!c.id) continue;
+    const cur=tasks.get(c.id);
+    if(!cur || c.updatedAt>cur.updatedAt){ tasks.set(c.id,c); if(dirty.delete(c.id)) saveDirty(); changed=true; } }
+  return changed;
 }
 async function syncNow(){
-  if(!cloudOn()) { renderSync(); return; }
+  if(!cloudOn()){ renderSync(); return; }
   if(syncing){ syncAgain=true; return; }
   if(navigator.onLine===false){ syncErr=""; renderSync(); return; }
   syncing=true; renderSync();
-  try{ await pushDirty(); await pullAll(); if(dirty.size) await pushDirty(); lastSync=Date.now(); lsSet(LS_SYNC,lastSync); syncErr=""; setStore(""); }
-  catch(e){ syncErr=(e&&(e.message||e.error_description))||"lỗi không rõ"; setStore("Chưa đồng bộ được: "+syncErr,true); }
-  finally{ syncing=false; renderSync(); if(syncAgain){ syncAgain=false; queueSync(300); } }
-}
-function listen(){
-  if(chan){ sb.removeChannel(chan); chan=null; }
-  if(!cloudOn()) return;
-  chan=sb.channel("tasks-"+sess.user.id)
-    .on("postgres_changes",{event:"*",schema:"public",table:"tasks",filter:"user_id=eq."+sess.user.id},p=>{ if(p.new&&p.new.id&&mergeRow(p.new)){ cacheLocal(); render(); } })
-    .subscribe(st=>{ if(st==="SUBSCRIBED") queueSync(0); });
-}
-function onUser(u){
-  const prev=lsGet(LS_ACCT,null);
-  if(prev && prev!==u.id){ tasks=new Map(); dirty=new Set(); saveDirty(); cacheLocal(); lsSet(LS_SYNC,0); lastSync=0; render(); }
-  else if(!prev){ for(const id of tasks.keys()) dirty.add(id); saveDirty(); }   // lần đầu đăng nhập: đưa dữ liệu trên máy lên cloud
-  lsSet(LS_ACCT,u.id); lsSet(LS_MODE,"cloud");
-  listen(); queueSync(0);
-}
-function showAuth(on){ $("auth").hidden=!on; authShown=on; if(on){ $("auMsg").textContent=""; setTimeout(()=>$("auEmail").focus(),50); } }
-async function authDo(signup){
-  const email=$("auEmail").value.trim(), pass=$("auPass").value, msg=$("auMsg");
-  msg.className="dsmsg";
-  if(!/^\S+@\S+\.\S+$/.test(email)){ msg.textContent="Email chưa đúng."; msg.className="dsmsg err"; return; }
-  if(pass.length<6){ msg.textContent="Mật khẩu cần ít nhất 6 ký tự."; msg.className="dsmsg err"; return; }
-  $("auGo").disabled=$("auSignup").disabled=true; msg.textContent=signup?"Đang tạo tài khoản…":"Đang đăng nhập…";
   try{
-    const r = signup ? await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:location.protocol.startsWith("http")?location.href.split("#")[0]:undefined}})
-                     : await sb.auth.signInWithPassword({email,password:pass});
-    if(r.error) throw r.error;
-    $("auPass").value="";
-    if(signup && !r.data.session){ msg.textContent="Đã tạo tài khoản. Mở email để xác nhận, rồi quay lại đăng nhập."; }
+    for(let attempt=0; attempt<4; attempt++){
+      const remote=await readRemote();
+      const byId=new Map(); for(const t0 of remote.tasks){ try{ const c=clean(t0); byId.set(c.id,c); }catch(e){} }
+      if(mergeRemote(remote.tasks)){ cacheLocal(); render(); }
+      // trên máy có việc mới hơn hoặc chưa có trên GitHub?
+      const need=[...tasks.values()].some(t=>{ const r=byId.get(t.id); return !r || t.updatedAt>r.updatedAt; });
+      if(!need){ dirty.clear(); saveDirty(); break; }
+      const sent=new Map([...tasks.values()].map(t=>[t.id,t.updatedAt]));
+      try{ await writeRemote(tasks.values(), remote.sha); }
+      catch(e){ if(e.conflict && attempt<3) continue; throw e; }
+      for(const id of [...dirty]){ const t=tasks.get(id); if(!t || sent.get(id)===t.updatedAt) dirty.delete(id); }
+      saveDirty(); break;
+    }
+    lastSync=Date.now(); lsSet(LS_SYNC,lastSync); syncErr=""; setStore("");
   }catch(e){
-    const m=(e&&e.message)||"lỗi";
-    msg.textContent = /Invalid login/i.test(m)?"Sai email hoặc mật khẩu.": /not confirmed/i.test(m)?"Email chưa được xác nhận – kiểm tra hộp thư.": /registered/i.test(m)?"Email này đã có tài khoản – hãy đăng nhập.": /fetch|network/i.test(m)?"Không có mạng.": "Không thành công: "+m;
-    msg.className="dsmsg err";
-  }finally{ $("auGo").disabled=$("auSignup").disabled=false; }
+    syncErr=(e&&e.message)||"lỗi không rõ";
+    if(!e.net) setStore("Chưa đồng bộ được: "+syncErr,true);
+  }finally{ syncing=false; renderSync(); if(syncAgain){ syncAgain=false; queueSync(300); } }
+}
+function showAuth(on){
+  $("auth").hidden=!on; authShown=on;
+  if(on){ $("auMsg").textContent=""; $("auMsg").className="dsmsg"; $("auRepo").value=(gh&&gh.repo)||GH_DEF.repo; $("auTok").value="";
+    setTimeout(()=>$("auTok").focus(),50); }
+}
+async function connectGH(){
+  const repo=$("auRepo").value.trim().replace(/^https?:\/\/github\.com\//,"").replace(/\.git$/,"").replace(/\/+$/,"");
+  const token=$("auTok").value.trim(), msg=$("auMsg");
+  msg.className="dsmsg";
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){ msg.textContent="Repo ghi dạng tài-khoản/tên-repo, ví dụ VergilNightblade/wotd-data."; msg.className="dsmsg err"; return; }
+  if(token.length<20){ msg.textContent="Hãy dán mã truy cập GitHub."; msg.className="dsmsg err"; return; }
+  $("auGo").disabled=true; msg.textContent="Đang kiểm tra…";
+  const prev=gh; gh={repo, token, path:GH_DEF.path};
+  try{
+    const r=await ghFetch("");
+    if(!r.ok) throw new Error(await ghErr(r));
+    const j=await r.json();
+    if(j.private===false){ msg.textContent="Repo này đang Public – ai cũng đọc được dữ liệu. Hãy chuyển sang Private rồi kết nối lại."; msg.className="dsmsg err"; gh=prev; return; }
+    if(j.permissions && j.permissions.push===false){ throw new Error("Mã truy cập chỉ có quyền đọc – cần Contents: Read and write."); }
+    const prevRepo=lsGet(LS_ACCT,null);
+    if(prevRepo && prevRepo!==repo){ tasks=new Map(); cacheLocal(); }           // đổi sang kho khác: không trộn dữ liệu
+    for(const id of tasks.keys()) dirty.add(id); saveDirty();                     // đưa dữ liệu trên máy lên (bản mới hơn mới được ghi)
+    lsSet(LS_GH,gh); lsSet(LS_ACCT,repo); lsSet(LS_MODE,"cloud");
+    $("auTok").value=""; showAuth(false); render(); queueSync(0);
+  }catch(e){ gh=prev; msg.textContent=(e&&e.message)||"Không kết nối được."; msg.className="dsmsg err"; }
+  finally{ $("auGo").disabled=false; }
 }
 async function signOut(){
   if(dirty.size && navigator.onLine!==false) await syncNow();
-  if(chan){ sb.removeChannel(chan); chan=null; }
-  await sb.auth.signOut().catch(()=>{});
-  lsSet(LS_MODE,""); renderSync(); showAuth(true);
+  gh=null; localStorage.removeItem(LS_GH); lsSet(LS_MODE,""); renderSync(); setDrawer(false,true); showAuth(true);
 }
 function renderSync(){
   const info=$("syInfo"), acts=$("syActs"); if(!info) return;
   info.className="dsinfo"; let h="", a="";
-  if(!cloudCfg()){ h="Chưa cấu hình Supabase – dữ liệu chỉ lưu trên thiết bị này."; }
-  else if(!sess){ h="Chưa đăng nhập – dữ liệu chỉ lưu trên thiết bị này."; a=`<button class="btn dark" id="syLogin" type="button" style="grid-column:1/-1">Đăng nhập để đồng bộ</button>`; }
+  if(!cloudOn()){ h="Chưa kết nối – dữ liệu chỉ lưu trên thiết bị này."; a=`<button class="btn dark" id="syLogin" type="button" style="grid-column:1/-1">Kết nối kho GitHub</button>`; }
   else{
     const when = lastSync ? new Date(lastSync).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}) : "chưa";
     const st = syncing ? "Đang đồng bộ…" : navigator.onLine===false ? `Mất mạng${dirty.size?` – ${dirty.size} thay đổi chờ gửi`:""}` :
                syncErr ? "Lỗi: "+esc(syncErr) : `Đã đồng bộ lúc ${when}${dirty.size?` · ${dirty.size} chờ gửi`:""}`;
-    h=`<b>${esc(sess.user.email||"")}</b><br>${st}`; if(syncErr&&!syncing) info.className="dsinfo err";
-    a=`<button class="btn" id="syNow" type="button">Đồng bộ ngay</button><button class="btn" id="syOut" type="button">Đăng xuất</button>`;
+    h=`Kho: <b>${esc(gh.repo)}</b><br>${st}`; if(syncErr&&!syncing) info.className="dsinfo err";
+    a=`<button class="btn" id="syNow" type="button">Đồng bộ ngay</button><button class="btn" id="syOut" type="button">Ngắt kết nối</button>`;
   }
   info.innerHTML=h; if(acts.innerHTML!==a) acts.innerHTML=a;
   const n=[...tasks.values()].filter(t=>!t.deleted).length;
@@ -476,21 +507,14 @@ function renderSync(){
 function fmtBytes(n){ n=+n||0; return n>=1073741824?(n/1073741824).toFixed(1)+" GB":n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"; }
 function initCloud(){
   renderSync();
-  if(!cloudCfg()) return;
-  try{ sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}); }
-  catch(e){ setStore("Cấu hình Supabase không hợp lệ.",true); return; }
-  let first=true;
-  sb.auth.onAuthStateChange((ev,s)=>{
-    const was=sess&&sess.user.id; sess=s||null;
-    if(sess){ if(authShown) showAuth(false); if(was!==sess.user.id) setTimeout(()=>onUser(sess.user),0); }
-    else if(first && lsGet(LS_MODE,"")!=="local") showAuth(true);
-    first=false; renderSync();
-  });
+  if(cloudOn()) queueSync(0);
+  else if(lsGet(LS_MODE,"")!=="local") showAuth(true);
   window.addEventListener("online",()=>queueSync(0));
   window.addEventListener("offline",renderSync);
-  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") queueSync(0); });
-  setInterval(()=>{ if(document.visibilityState==="visible") syncNow(); },60000);
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") queueSync(0); else if(dirty.size) syncNow(); });
+  setInterval(()=>{ if(document.visibilityState==="visible") syncNow(); },30000);
 }
+
 function saveTask(t){ if(!ready) return false; t.updatedAt=Date.now(); store.save(clean(t)); render(); return true; }
 const dayTasks = d => [...tasks.values()].filter(t=>!t.deleted && t.date===d).sort((a,b)=>a.start-b.start||a.end-b.end);
 function isLate(t){
@@ -677,8 +701,7 @@ function setDrawer(open,quiet){
   $("menuBtn").setAttribute("aria-expanded",String(open));
   if(open) setTimeout(()=>{ const c=$("dnav").querySelector('[aria-current="true"]')||$("dnav").querySelector("button"); c&&c.focus(); },60); else if(!quiet) $("menuBtn").focus();
 }
-$("authForm").addEventListener("submit",e=>{ e.preventDefault(); authDo(false); });
-$("auSignup").addEventListener("click",()=>authDo(true));
+$("authForm").addEventListener("submit",e=>{ e.preventDefault(); connectGH(); });
 $("auLocal").addEventListener("click",()=>{ lsSet(LS_MODE,"local"); showAuth(false); renderSync(); });
 $("syActs").addEventListener("click",e=>{
   if(e.target.closest("#syNow")) syncNow();
