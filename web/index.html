@@ -423,7 +423,8 @@ let gh = lsGet(LS_GH,null);              // {repo, token, path}
 let syncing=false, syncAgain=false, syncErr="", lastSync=lsGet(LS_SYNC,0), flushT=null, authShown=false, remoteEtag="";
 let dirty=new Set(lsGet(LS_DIRTY,[]));
 const saveDirty = () => lsSet(LS_DIRTY,[...dirty]);
-const cloudOn = () => !!(gh && gh.repo && gh.token);
+const PREVIEW = !!(window.claude && typeof window.claude.use==="function");   // đang mở trong khung xem trước của Claude
+const cloudOn = () => !PREVIEW && !!(gh && gh.repo && gh.token);
 store = {mode:"device", save:t=>{ tasks.set(t.id,t); cacheLocal(); dirty.add(t.id); saveDirty(); queueSync(); }};
 function queueSync(ms){ clearTimeout(flushT); flushT=setTimeout(syncNow, ms==null?1500:ms); }
 
@@ -535,7 +536,8 @@ async function signOut(){
 function renderSync(){
   const info=$("syInfo"), acts=$("syActs"); if(!info) return;
   info.className="dsinfo"; let h="", a="";
-  if(!cloudOn()){ h="Chưa kết nối – dữ liệu chỉ lưu trên thiết bị này."; a=`<button class="btn dark" id="syLogin" type="button" style="grid-column:1/-1">Kết nối kho GitHub</button>`; }
+  if(PREVIEW){ h="Bản xem trước trên Claude – dữ liệu chỉ lưu tạm ở đây. Đồng bộ chạy ở bản web GitHub Pages và APK."; }
+  else if(!cloudOn()){ h="Chưa kết nối – dữ liệu chỉ lưu trên thiết bị này."; a=`<button class="btn dark" id="syLogin" type="button" style="grid-column:1/-1">Kết nối kho GitHub</button>`; }
   else{
     const when = lastSync ? new Date(lastSync).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}) : "chưa";
     const st = syncing ? "Đang đồng bộ…" : navigator.onLine===false ? `Mất mạng${dirty.size?` – ${dirty.size} thay đổi chờ gửi`:""}` :
@@ -553,7 +555,7 @@ function fmtBytes(n){ n=+n||0; return n>=1073741824?(n/1073741824).toFixed(1)+" 
 function initCloud(){
   renderSync();
   if(cloudOn()) queueSync(0);
-  else if(lsGet(LS_MODE,"")!=="local") showAuth(true);
+  else if(!PREVIEW && lsGet(LS_MODE,"")!=="local") showAuth(true);
   window.addEventListener("online",()=>queueSync(0));
   window.addEventListener("offline",renderSync);
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") queueSync(0); else if(dirty.size) syncNow(); });
@@ -760,6 +762,8 @@ $("syActs").addEventListener("click",e=>{
     const body=JSON.stringify({version:1,app:"way-of-the-dragon",exportedAt:new Date().toISOString(),tasks:[...tasks.values()]},null,1);
     if(NATIVE){ let r=""; try{ r=NATIVE.saveBackup(name,body); }catch(e){ r="ERR:"+e.message; }
       if(r.startsWith("ERR:")) msg("Không sao lưu được: "+r.slice(4),true); else msg("Đã lưu "+name+" vào "+r); return; }
+    if(PREVIEW){ (async()=>{ try{ const d=await window.claude.use("downloads"); if(!d) throw new Error("không khả dụng");
+        await d.save({filename:name,data:body}); msg("Đã lưu "+name); }catch(e){ msg("Không lưu được file: "+((e&&e.message)||e),true); } })(); return; }
     const url=URL.createObjectURL(new Blob([body],{type:"application/json"}));
     const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000); msg("Đã tải xuống "+name);
