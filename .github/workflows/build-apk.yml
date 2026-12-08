@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,3 +30,13 @@ jobs:
         with:
           name: WayOfTheDragon-apk
           path: WayOfTheDragon.apk
+      - name: Publish APK (Release + nhánh apk)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" WayOfTheDragon.apk --title "Way of the Dragon $TAG" --notes "Tải WayOfTheDragon.apk bên dưới rồi mở trên điện thoại để cài." --latest
+          mkdir /tmp/apkbr && cp WayOfTheDragon.apk /tmp/apkbr/ && cd /tmp/apkbr
+          git init -q -b apk && git add WayOfTheDragon.apk
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "APK $TAG"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" apk
