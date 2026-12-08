@@ -156,11 +156,34 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .mini{height:4px;margin:0 6px;background:var(--line);border-radius:4px;overflow:hidden}.mini i{display:block;height:100%;background:var(--good)}
 .day.sel .mini{background:color-mix(in oklab,#fff 30%,transparent)}.day.sel .mini i{background:#fff}
 .day .h{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.wtw{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 6px 6px;overflow-x:auto}
+.wtab{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-size:12px}
+.wtab caption{caption-side:top;text-align:left;font-size:11px;color:var(--muted);padding:0 4px 6px}
+.wtab th{font-weight:600;color:var(--muted);font-size:11px;padding:2px 0}
+.wtab thead th.sel{color:var(--accent)}
+.wtab th.rh{text-align:left;width:66px;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+.wtab th.rh i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cat);margin-right:5px;vertical-align:1px}
+.wtab .wk{width:54px}
+.wtab td{height:30px;border-radius:7px;text-align:center;font:500 11px var(--f-mono);padding:0;cursor:pointer;color:var(--ink);background:color-mix(in oklab,var(--cat) calc(var(--p)*0.85%),var(--bg));border:1px solid transparent}
+.wtab td.e{background:var(--bg);color:color-mix(in oklab,var(--muted) 55%,transparent);cursor:default}
+.wtab td.sel{border-color:var(--accent)}
+.wtab td.hi{color:#00332c;font-weight:700}
+.wtab td.wk{font-size:10.5px;cursor:default;background:none;color:var(--ink);text-align:right;padding-right:4px}
+.wtab td.wk small{display:block;color:var(--muted);font-size:9.5px}
+.wtab tr.tot th.rh,.wtab tr.tot td.wk{font-weight:700}
+.wtab tr.tot td{--cat:var(--accent)}
+.wtab tr.tot th,.wtab tr.tot td{border-top:0}
+.wtleg{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:10px;color:var(--muted);padding:4px 4px 0}
+.wtleg b{width:54px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--bg),var(--accent))}
+html.desk .wtab .wk{width:58px}
 </style>
 <section class="sec" aria-labelledby="wkT">
   <div class="sechead"><div class="wknav"><button class="wkb" id="wkPrev" type="button" aria-label="Tuần trước">‹</button><h2 id="wkT">Tuần này</h2><button class="wkb" id="wkNext" type="button" aria-label="Tuần sau">›</button></div><span id="wkSub"></span></div>
   <button class="btn link" id="wkToday" type="button" hidden>‹ Về hôm nay</button>
   <div class="week" id="week"></div>
+  <div class="wtw"><table class="wtab" id="wtab"></table>
+    <div class="wtleg" aria-hidden="true">Ô: % giờ đã xong · 0%<b></b>100%</div></div>
 </section>
 
 <style>
@@ -719,10 +742,32 @@ function renderWeek(){
       <span class="p">${s.plan?p+"%":"–"}</span><span class="mini"><i style="width:${p}%"></i></span><span class="h">${s.plan?fmtH(s.done)+"/"+fmtH(s.plan):"trống"}</span></button>`;
   }
   $("week").innerHTML=h;
+  renderWeekTable(mon);
   const tw=addDays(today(),-((pdate(today()).getDay()+6)%7)), dw=Math.round((pdate(mon)-pdate(tw))/(7*864e5));
   $("wkT").textContent = dw===0 ? "Tuần này" : dw===-1 ? "Tuần trước" : dw===1 ? "Tuần sau" : `Tuần ${pdate(mon).getDate()}/${pdate(mon).getMonth()+1}`;
   $("wkToday").hidden = viewDate===today();
   $("wkSub").textContent = tp ? `${fmtH(td)} / ${fmtH(tp)} · ${Math.round(td/tp*100)}%` : "";
+}
+
+function renderWeekTable(mon){
+  const days=[...Array(7)].map((_,i)=>addDays(mon,i)), st=days.map(d=>stats(d,true));
+  const SH={work:"Công ty",study:"Học",personal:"Cá nhân"};
+  let h=`<caption>Giờ hoàn thành theo hạng mục</caption><thead><tr><th class="rh" scope="col"><span class="sr">Hạng mục</span></th>`;
+  for(const d of days){ const dd=pdate(d); h+=`<th scope="col" class="${d===viewDate?"sel":""}">${WD[dd.getDay()]}</th>`; }
+  h+=`<th scope="col" class="wk">Tuần</th></tr></thead><tbody>`;
+  const cell=(c,d,lbl)=>{
+    if(!c||!c.plan) return `<td class="e${d===viewDate?" sel":""}" aria-label="${lbl}: trống">·</td>`;
+    const p=Math.round(c.done/c.plan*100);
+    return `<td data-day="${d}" class="${d===viewDate?"sel":""}${p>=60?" hi":""}" style="--p:${p}" title="${lbl}: ${fmtH(c.done)} / ${fmtH(c.plan)}" aria-label="${lbl}: ${fmtH(c.done)} trên ${fmtH(c.plan)}, ${p}%">${p}</td>`;
+  };
+  const row=(name,cls,style,get)=>{
+    let r=`<tr class="${cls}" style="${style}"><th class="rh" scope="row">${cls?"":"<i></i>"}${name}</th>`, P=0, D=0;
+    days.forEach((d,i)=>{ const c=get(st[i]); if(c){ P+=c.plan; D+=c.done; } const dd=pdate(d); r+=cell(c,d,`${name} ${WD[dd.getDay()]} ${dd.getDate()}/${dd.getMonth()+1}`); });
+    return r+`<td class="wk">${P?`${Math.round(D/P*100)}%<small>${fmtH(D)}/${fmtH(P)}</small>`:"–"}</td></tr>`;
+  };
+  for(const k of Object.keys(CATS)) if(!filter||filter===k) h+=row(SH[k],"",`--cat:var(${CATS[k].v})`,s=>s.byCat[k]);
+  if(!filter) h+=row("Tổng","tot","",s=>s.plan?{plan:s.plan,done:s.done}:null);
+  $("wtab").innerHTML=h+"</tbody>";
 }
 
 function renderDrawer(){
@@ -875,6 +920,7 @@ $("gList").addEventListener("click",e=>{
 for(const id of ["backlog","upcoming"]) $(id).addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); } });
+$("wtab").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
 $("week").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
 $("addBtn").addEventListener("click",()=>{ setDrawer(false,true); const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("quickForm").addEventListener("submit",e=>{
