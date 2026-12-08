@@ -307,6 +307,16 @@ html.desk .cal .ev{font-size:11px}
 .when2 input{border:1px solid var(--line);border-radius:10px;padding:10px 10px;min-height:44px;background:var(--bg);color:var(--ink);font-size:16px;font-family:var(--f-body);min-width:0;width:100%;color-scheme:dark}
 .fhint{font-size:12px;color:var(--t200);margin-top:-4px}.fhint:empty{display:none}
 .more{display:flex;flex-direction:column;gap:12px}.more[hidden]{display:none}
+.ffs{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:12px}
+.acts[hidden]{display:none}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:9px}
+.dlg.ro .ffs input,.dlg.ro .ffs select,.dlg.ro .ffs textarea{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background:color-mix(in oklab,var(--bg) 55%,var(--surface));border-color:transparent;cursor:default;appearance:none;-webkit-appearance:none}
+.dlg.ro .ffs input::-webkit-calendar-picker-indicator{display:none}
+.dlg.ro .ffs input::placeholder{color:transparent}
+.dlg.ro .catpick button{cursor:default;color:var(--ink)}
+.dlg.ro .catpick button[aria-checked="false"]{opacity:.35}
+.dlg.ro .fhint{color:var(--muted)}
+.dlg.ro #fNoteL.nonote{display:none}
 .acts{display:flex;gap:8px;justify-content:space-between;align-items:center}
 .err{font-size:13px;color:var(--bad)}
 </style>
@@ -406,6 +416,7 @@ html.desk .cal .ev{font-size:11px}
 <div class="modal" id="modal" hidden>
   <form class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
     <h3 id="dlgTitle">Thêm việc</h3>
+    <fieldset id="fFs" class="ffs">
     <label class="fld" for="fTitle">Tên công việc<input id="fTitle" maxlength="140" autocomplete="off" placeholder="Ví dụ: Họp giao ban HSE"></label>
     <div class="fld"><span id="fCatL">Hạng mục</span><div class="catpick" id="fCatPick" role="radiogroup" aria-labelledby="fCatL"></div><input type="hidden" id="fCat"></div>
     <div class="when2">
@@ -419,10 +430,15 @@ html.desk .cal .ev{font-size:11px}
     <div class="fhint" id="fSpan"></div>
     <div class="more" id="fMore">
       <label class="fld" for="fStatus">Trạng thái<select id="fStatus"></select></label>
-      <label class="fld" for="fNote">Ghi chú<textarea id="fNote" rows="2" maxlength="1000"></textarea></label>
+      <label class="fld" for="fNote" id="fNoteL">Ghi chú<textarea id="fNote" rows="2" maxlength="1000"></textarea></label>
     </div>
+    </fieldset>
     <div class="err" id="fErr" role="alert"></div>
-    <div class="acts">
+    <div class="acts" id="fViewActs" hidden>
+      <button class="btn sm" type="button" id="fEdit"><span aria-hidden="true">✎</span> Chỉnh sửa</button>
+      <button class="btn dark" type="button" id="fClose">Đóng</button>
+    </div>
+    <div class="acts" id="fEditActs">
       <button class="btn link" type="button" id="fDel" style="color:var(--bad)">Xoá</button>
       <div class="acts"><button class="btn" type="button" id="fCancel">Huỷ</button><button class="btn dark" type="submit">Lưu</button></div>
     </div>
@@ -849,7 +865,14 @@ $("fSDate").addEventListener("change",()=>{ const sd=$("fSDate").value, ed=$("fE
   if(sd && (!ed || ed===lastSDate || ed<sd)) $("fEDate").value=sd; lastSDate=sd; spanHint(); });
 $("fEDate").addEventListener("change",spanHint);
 $("fStatus").innerHTML=Object.entries(STATUS).map(([k,s])=>`<option value="${k}">${s}</option>`).join("");
-function openDlg(t){
+function setView(ro){
+  $("dlg").classList.toggle("ro",ro); $("fFs").disabled=ro;
+  $("fViewActs").hidden=!ro; $("fEditActs").hidden=ro;
+  $("fNoteL").classList.toggle("nonote",!$("fNote").value.trim());
+  if(ro){ $("dlgTitle").textContent="Chi tiết việc"; setTimeout(()=>$("fEdit").focus(),20); }
+  else { $("dlgTitle").textContent="Sửa việc"; setTimeout(()=>$("fTitle").focus(),20); }
+}
+function openDlg(t,view){
   if(!ready) return;
   editing = t && t.id ? {...t} : {id:uid(),date:t.date||viewDate,title:"",start:t.start,end:t.end,cat:filter||"work",status:"todo",note:""};
   const isNew=!tasks.has(editing.id);
@@ -862,8 +885,12 @@ function openDlg(t){
   setCat(editing.cat); $("fStatus").value=editing.status; $("fNote").value=editing.note||"";
   $("fMore").hidden=isNew;
   $("fDel").hidden=isNew; $("fDel").textContent="Xoá"; delArmed=false; $("fErr").textContent="";
-  $("modal").hidden=false; setTimeout(()=>$("fTitle").focus(),20);
+  $("modal").hidden=false;
+  if(view && !isNew) setView(true);
+  else { $("dlg").classList.remove("ro"); $("fFs").disabled=false; $("fViewActs").hidden=true; $("fEditActs").hidden=false; setTimeout(()=>$("fTitle").focus(),20); }
 }
+$("fEdit").addEventListener("click",()=>setView(false));
+$("fClose").addEventListener("click",()=>closeDlg());
 const closeDlg=()=>{ $("modal").hidden=true; editing=null; };
 $("dlg").addEventListener("submit",e=>{
   e.preventDefault(); if(!editing) return;
@@ -950,7 +977,7 @@ for(const id of ["backlog","upcoming"]) $(id).addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); } });
 $("wcal").addEventListener("click",e=>{
-  const ev=e.target.closest(".ev"); if(ev){ const t=tasks.get(ev.dataset.id); if(t) openDlg(t); return; }
+  const ev=e.target.closest(".ev"); if(ev){ const t=tasks.get(ev.dataset.id); if(t) openDlg(t,true); return; }
   const ch=e.target.closest("[data-day]"); if(ch){ viewDate=ch.dataset.day; render(); return; }
   const col=e.target.closest("[data-cday]"); if(col){ const d=col.dataset.cday, m=d===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):480;
     openDlg({date:d,start:m,end:Math.min(1440,m+60)}); }
