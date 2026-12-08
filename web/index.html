@@ -158,29 +158,30 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .day .h{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .wtw{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 6px 8px 2px}
-.cal{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));column-gap:2px}
-.cal .ch{font-size:11px;font-weight:600;color:var(--muted);text-align:center;padding:2px 0 6px;cursor:pointer;border:0;background:none;font-family:var(--f-body)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(34px,auto);gap:3px 2px;align-items:stretch}
+.cal .ch{grid-row:1;font-size:11px;font-weight:600;color:var(--muted);text-align:center;padding:2px 0 6px;cursor:pointer;border:0;background:none;font-family:var(--f-body)}
 .cal .ch small{display:block;font:400 9.5px var(--f-mono);opacity:.75}
 .cal .ch em{display:block;font:500 10px var(--f-mono);font-style:normal;color:var(--ink);margin-top:3px}
 .cal .ch .mini{display:block;height:3px;margin:4px 6px 0}
-.cal .ch.sel{background:color-mix(in oklab,var(--accent) 14%,transparent);border-radius:8px 8px 0 0}
-#week{display:none}
 .cal .ch.sel{color:var(--accent)}.cal .ch.td small{color:var(--accent);opacity:1}
-.cal .ax{position:relative;height:var(--H)}
-.cal .ax span{position:absolute;right:4px;transform:translateY(-50%);font:9.5px var(--f-mono);color:var(--muted)}
-.cal .col{position:relative;height:var(--H);border-radius:6px;cursor:copy;background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--hh));background-color:color-mix(in oklab,var(--bg) 60%,transparent)}
-.cal .col.sel{background-color:color-mix(in oklab,var(--accent) 10%,var(--bg))}
-.cal .ev{position:absolute;border:0;border-left:3px solid var(--cat);border-radius:4px;padding:1px 3px;overflow:hidden;cursor:pointer;text-align:left;
-  background:color-mix(in oklab,var(--cat) 38%,var(--surface));color:var(--ink);font:500 9.5px/1.2 var(--f-body);min-height:6px}
-.cal .ev.done{background:color-mix(in oklab,var(--cat) 16%,var(--surface));color:var(--muted);text-decoration:line-through}
-.cal .ev.doing{box-shadow:0 0 0 1px var(--cat)}
+.cal .bg{grid-row:2/-1;border-radius:7px;background:color-mix(in oklab,var(--bg) 60%,transparent);cursor:copy;min-height:120px}
+.cal .bg.sel{background:color-mix(in oklab,var(--accent) 12%,var(--bg))}
+.cal .bg.td{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 45%,transparent)}
+.cal .ev{position:relative;z-index:1;margin:0 1px;border:0;border-left:3px solid var(--cat);border-radius:5px;padding:3px 4px;overflow:hidden;cursor:pointer;text-align:left;min-width:0;
+  background:color-mix(in oklab,var(--cat) 38%,var(--surface));color:var(--ink);font:500 10.5px/1.25 var(--f-body)}
+.cal .ev.multi{border-left-width:4px;background:linear-gradient(90deg,color-mix(in oklab,var(--cat) 55%,var(--surface)),color-mix(in oklab,var(--cat) 32%,var(--surface)))}
+.cal .ev.cl{border-top-left-radius:0;border-bottom-left-radius:0;border-left-style:dashed}
+.cal .ev.cr{border-top-right-radius:0;border-bottom-right-radius:0}
+.cal .ev.done{background:color-mix(in oklab,var(--cat) 14%,var(--surface));color:var(--muted)}
+.cal .ev.done .tt{text-decoration:line-through}
+.cal .ev.doing{box-shadow:inset 0 0 0 1px var(--cat)}
+.cal .ev.skip{opacity:.45}
 .cal .ev .tt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cal .ev .tm{display:block;font:9px var(--f-mono);opacity:.8;white-space:nowrap;overflow:hidden}
-.cal .nowl{position:absolute;left:-2px;right:-2px;height:2px;background:var(--bad);z-index:2;pointer-events:none}
-.cal .nowl::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.cal .ev .tm{display:block;font:9px var(--f-mono);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#week{display:none}
 .calleg{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:flex-end;font-size:10.5px;color:var(--muted);padding:8px 4px 0}
 .calleg i{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--cat);margin-right:4px;vertical-align:0}
-html.desk .cal{grid-template-columns:32px repeat(7,minmax(0,1fr))}
+html.desk .cal .ev{font-size:11px}
 </style>
 <section class="sec" aria-labelledby="wkT">
   <div class="sechead"><div class="wknav"><button class="wkb" id="wkPrev" type="button" aria-label="Tuần trước">‹</button><h2 id="wkT">Tuần này</h2><button class="wkb" id="wkNext" type="button" aria-label="Tuần sau">›</button></div><span id="wkSub"></span></div>
@@ -460,7 +461,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(
 const today = () => dstr(new Date());
 const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"").slice(0,140),start:Math.max(0,Math.min(1439,+t.start|0)),
   end:Math.max(1,Math.min(1440,+t.end|0)),cat:CATS[t.cat]?t.cat:"personal",status:STATUS[t.status]?t.status:"todo",
-  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted});
+  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{})});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
 /* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
@@ -753,35 +754,42 @@ function renderWeek(){
   $("wkSub").textContent = tp ? `${fmtH(td)} / ${fmtH(tp)} · ${Math.round(td/tp*100)}%` : "";
 }
 
-let calRange=[7,22];
+/* chuỗi các đoạn của một việc kéo dài nhiều ngày (cùng grp, hoặc nối 24:00 → 00:00 cùng tên + hạng mục) */
+function chainOf(t){
+  if(t.grp) return [...tasks.values()].filter(x=>!x.deleted&&x.grp===t.grp).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start-b.start);
+  const same=(x,d)=>[...tasks.values()].find(y=>!y.deleted&&!y.grp&&y.date===d&&y.title===x.title&&y.cat===x.cat&&y!==x);
+  const out=[t]; let c=t;
+  while(c.start===0){ const p=same(c,addDays(c.date,-1)); if(!p||p.end<1440||out.includes(p)) break; out.unshift(p); c=p; }
+  c=t; while(c.end>=1440){ const n=same(c,addDays(c.date,1)); if(!n||n.start!==0||out.includes(n)) break; out.push(n); c=n; }
+  return out;
+}
 function renderWeekTable(mon){
-  const days=[...Array(7)].map((_,i)=>addDays(mon,i)), per=days.map(d=>dayTasks(d).filter(t=>!filter||t.cat===filter));
-  let a=24,b=0; for(const l of per) for(const t of l){ a=Math.min(a,Math.floor(t.start/60)); b=Math.max(b,Math.ceil(t.end/60)); }
-  if(a>=b){ a=7; b=22; } else { a=Math.min(a,8); b=Math.max(b,a+8); }
-  if(days.includes(today())){ const n=nowMin()/60; a=Math.min(a,Math.floor(n)); b=Math.max(b,Math.ceil(n+.01)); }
-  a=Math.max(0,a); b=Math.min(24,b); calRange=[a,b];
-  const HH=document.documentElement.classList.contains("desk")?26:24, H=(b-a)*HH, y=m=>(m/60-a)*HH;
-  const el=$("wcal"); el.style.setProperty("--H",H+"px"); el.style.setProperty("--hh",HH+"px");
-  let h=`<div></div>`;
-  for(const d of days){ const dd=pdate(d); const st=stats(d), p=st.plan?Math.round(st.done/st.plan*100):0;
-    h+=`<button type="button" class="ch${d===viewDate?" sel":""}${d===today()?" td":""}" data-day="${d}" aria-label="${WD[dd.getDay()]} ${dd.getDate()}/${dd.getMonth()+1}: ${st.plan?p+"% xong":"trống"}">${WD[dd.getDay()]}<small>${dd.getDate()}/${dd.getMonth()+1}</small><em>${st.plan?p+"%":"–"}</em><span class="mini"><i style="width:${p}%"></i></span></button>`; }
-  h+=`<div class="ax" aria-hidden="true">`; for(let k=a+1;k<b;k++) h+=`<span style="top:${(k-a)*HH}px">${k}h</span>`; h+=`</div>`;
-  days.forEach((d,i)=>{
-    // xếp cột cho việc chồng giờ
-    const evs=per[i].map(t=>({t,lane:0})), lanesEnd=[]; let group=[], gEnd=-1;
-    const flush=()=>{ const n=Math.max(...group.map(e=>e.lane))+1; group.forEach(e=>e.n=n); group=[]; };
-    for(const e of evs){ if(e.t.start>=gEnd && group.length){ flush(); lanesEnd.length=0; }
-      let L=lanesEnd.findIndex(x=>x<=e.t.start); if(L<0){ L=lanesEnd.length; lanesEnd.push(0); } lanesEnd[L]=e.t.end; e.lane=L; group.push(e); gEnd=Math.max(gEnd,e.t.end); }
-    if(group.length) flush();
-    h+=`<div class="col${d===viewDate?" sel":""}" data-cday="${d}">`;
-    for(const {t,lane,n} of evs){
-      const top=y(Math.max(t.start,a*60)), ht=Math.max(6,y(Math.min(t.end,b*60))-top-1), w=100/n, tall=ht>=24;
-      h+=`<button type="button" class="ev ${t.status}" data-id="${t.id}" style="--cat:var(${CATS[t.cat].v});top:${top}px;height:${ht}px;left:calc(${lane*w}% + 1px);width:calc(${w}% - 2px)" title="${esc(t.title)} · ${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)} · ${CATS[t.cat].label}">${ht>=12?`<span class="tt">${esc(t.title)}</span>`:""}${tall?`<span class="tm">${hm(t.start)}</span>`:""}</button>`;
-    }
-    if(d===today()){ const n=nowMin(); if(n>=a*60&&n<=b*60) h+=`<div class="nowl" style="top:${y(n)}px"></div>`; }
-    h+=`</div>`;
-  });
-  el.innerHTML=h;
+  const days=[...Array(7)].map((_,i)=>addDays(mon,i)), last=days[6], seen=new Set(), items=[];
+  for(const d of days) for(const t of dayTasks(d)){
+    if(seen.has(t.id) || (filter&&t.cat!==filter)) continue;
+    const ch=chainOf(t); ch.forEach(x=>seen.add(x.id));
+    const inW=ch.filter(x=>x.date>=days[0]&&x.date<=last); if(!inW.length) continue;
+    const a=days.indexOf(inW[0].date), b=days.indexOf(inW[inW.length-1].date);
+    items.push({t:ch[0],ch,a,n:b-a+1,first:ch[0],lastS:ch[ch.length-1],cl:ch[0].date<days[0],cr:ch[ch.length-1].date>last,
+      st:ch.every(x=>x.status==="done")?"done":ch.some(x=>x.status==="doing")?"doing":ch.every(x=>x.status==="skip")?"skip":"todo",key:inW[0].start});
+  }
+  items.sort((x,y)=>x.a-y.a||y.n-x.n||x.key-y.key);
+  const lanes=[]; // lanes[k] = mảng 7 ô đã dùng
+  for(const it of items){ let k=0; for(;;k++){ lanes[k] ||= Array(7).fill(false); if(!lanes[k].slice(it.a,it.a+it.n).some(Boolean)) break; }
+    for(let i=it.a;i<it.a+it.n;i++) lanes[k][i]=true; it.lane=k; }
+  let h="";
+  days.forEach((d,i)=>{ const dd=pdate(d), st=stats(d), p=st.plan?Math.round(st.done/st.plan*100):0, cls=(d===viewDate?" sel":"")+(d===today()?" td":"");
+    h+=`<button type="button" class="ch${cls}" style="grid-column:${i+1}" data-day="${d}" aria-label="${WD[dd.getDay()]} ${dd.getDate()}/${dd.getMonth()+1}: ${st.plan?p+"% xong":"trống"}">${WD[dd.getDay()]}<small>${dd.getDate()}/${dd.getMonth()+1}</small><em>${st.plan?p+"%":"–"}</em><span class="mini"><i style="width:${p}%"></i></span></button>`;
+    h+=`<div class="bg${cls}" style="grid-column:${i+1}" data-cday="${d}" aria-hidden="true"></div>`; });
+  const dm=d=>{ const x=pdate(d); return `${x.getDate()}/${x.getMonth()+1}`; }, end=t=>t.end>=1440?"24:00":hm(t.end);
+  for(const it of items){
+    const f=it.first, l=it.lastS, multi=it.ch.length>1;
+    const tm = multi ? `${hm(f.start)} ${dm(f.date)} → ${end(l)} ${dm(l.date)}` : `${hm(f.start)}–${end(f)}`;
+    h+=`<button type="button" class="ev ${it.st}${multi?" multi":""}${it.cl?" cl":""}${it.cr?" cr":""}" data-id="${f.id}"
+      style="--cat:var(${CATS[f.cat].v});grid-column:${it.a+1} / span ${it.n};grid-row:${it.lane+2}"
+      title="${esc(f.title)} · ${tm} · ${CATS[f.cat].label}">${it.cl?"‹ ":""}<span class="tt">${esc(f.title)}</span><span class="tm">${tm}</span></button>`;
+  }
+  const el=$("wcal"); el.innerHTML=h; el.style.gridTemplateRows=`auto repeat(${Math.max(3,lanes.length)},minmax(34px,auto))`;
   $("calLeg").innerHTML=Object.entries(CATS).filter(([k])=>!filter||filter===k).map(([k,c])=>`<span style="--cat:var(${c.v})"><i></i>${c.label}</span>`).join("")+`<span>· Bấm ô trống để thêm việc</span>`;
 }
 
@@ -847,7 +855,10 @@ function openDlg(t){
   const isNew=!tasks.has(editing.id);
   $("dlgTitle").textContent=isNew?"Thêm việc":"Sửa việc";
   $("fTitle").value=editing.title; $("fStart").value=hm(editing.start); $("fEnd").value=editing.end>=1440?"23:59":hm(editing.end);
-  $("fSDate").value=editing.date; $("fEDate").value=editing.date; lastSDate=editing.date; spanHint();
+  let sd=editing.date, ed=editing.date;
+  if(!isNew){ const ch=chainOf(editing); if(ch.length>1){ const f=ch[0], l=ch[ch.length-1];
+    editing={...f}; editing.chain=ch.map(x=>x.id); sd=f.date; ed=l.date; $("fStart").value=hm(f.start); $("fEnd").value=l.end>=1440?"23:59":hm(l.end); $("fTitle").value=f.title; } }
+  $("fSDate").value=sd; $("fEDate").value=ed; lastSDate=sd; spanHint();
   setCat(editing.cat); $("fStatus").value=editing.status; $("fNote").value=editing.note||"";
   $("fMore").hidden=isNew;
   $("fDel").hidden=isNew; $("fDel").textContent="Xoá"; delArmed=false; $("fErr").textContent="";
@@ -863,16 +874,19 @@ $("dlg").addEventListener("submit",e=>{
   if(days<0 || (days===0 && !(en>s))){ $("fErr").textContent="Thời điểm kết thúc phải sau thời điểm bắt đầu."; return; }
   if(days>13){ $("fErr").textContent="Một việc kéo dài tối đa 14 ngày."; return; }
   const base={title,cat:$("fCat").value,status:$("fStatus").value,note:$("fNote").value.trim()};
-  if(days===0){ Object.assign(editing,base,{date:sd,start:s,end:en}); saveTask(editing); closeDlg(); return; }
+  const old=editing.chain||[]; delete editing.chain;
+  for(const id of old){ const x=tasks.get(id); if(x&&id!==editing.id) saveTask({...x,deleted:true}); }
+  if(days===0){ delete editing.grp; Object.assign(editing,base,{date:sd,start:s,end:en}); saveTask(editing); closeDlg(); return; }
+  const grp=editing.grp||uid();
   // nhiều ngày: tách thành mỗi ngày một mục
   for(let i=0;i<=days;i++){
     const d=addDays(sd,i), a=i===0?s:0, b=i===days?en:1440;
     if(b<=a) continue;
-    saveTask(i===0 ? Object.assign(editing,base,{date:d,start:a,end:b}) : {...base,id:uid(),date:d,start:a,end:b});
+    saveTask(i===0 ? Object.assign(editing,base,{grp,date:d,start:a,end:b}) : {...base,grp,id:uid(),date:d,start:a,end:b});
   }
   closeDlg();
 });
-$("fDel").addEventListener("click",()=>{ if(!delArmed){ delArmed=true; $("fDel").textContent="Bấm lần nữa để xoá"; return; } saveTask({...editing,deleted:true}); closeDlg(); });
+$("fDel").addEventListener("click",()=>{ if(!delArmed){ delArmed=true; $("fDel").textContent="Bấm lần nữa để xoá"; return; } for(const id of (editing.chain||[editing.id])){ const x=tasks.get(id); if(x) saveTask({...x,deleted:true}); } closeDlg(); });
 $("fCancel").addEventListener("click",closeDlg);
 $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeDlg(); });
 function setDrawer(open,quiet){
@@ -938,9 +952,8 @@ for(const id of ["backlog","upcoming"]) $(id).addEventListener("click",e=>{
 $("wcal").addEventListener("click",e=>{
   const ev=e.target.closest(".ev"); if(ev){ const t=tasks.get(ev.dataset.id); if(t) openDlg(t); return; }
   const ch=e.target.closest("[data-day]"); if(ch){ viewDate=ch.dataset.day; render(); return; }
-  const col=e.target.closest("[data-cday]"); if(col){ const r=col.getBoundingClientRect(), f=(e.clientY-r.top)/r.height;
-    const m=Math.min(1380,Math.max(0,Math.floor((calRange[0]*60+f*(calRange[1]-calRange[0])*60)/30)*30));
-    openDlg({date:col.dataset.cday,start:m,end:Math.min(1440,m+60)}); }
+  const col=e.target.closest("[data-cday]"); if(col){ const d=col.dataset.cday, m=d===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):480;
+    openDlg({date:d,start:m,end:Math.min(1440,m+60)}); }
 });
 $("week").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
 $("addBtn").addEventListener("click",()=>{ setDrawer(false,true); const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
