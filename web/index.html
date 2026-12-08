@@ -35,6 +35,8 @@ button,input,select,textarea{font:inherit;color:inherit}:focus-visible{outline:2
 })();
 </script>
 <style>
+/* ẩn theo yêu cầu: khung Đồng bộ/Sao lưu trong menu, dải tên hạng mục, mục Tồn đọng */
+.dstore,#pageHead,#backlogSec{display:none!important}
 /* ---------- điện thoại (APK) ---------- */
 html.phone .page{max-width:none}
 html.phone .drawer{max-height:calc((100dvh - 130px) / var(--z,1))}
@@ -451,7 +453,7 @@ async function ghFetch(path, opt){
 }
 async function ghErr(r){
   let m=""; try{ m=(await r.json()).message||""; }catch(e){}
-  if(r.status===401) return "Mã truy cập sai hoặc đã hết hạn.";
+  if(r.status===401){ if(cloudOn()&&!authShown) setTimeout(()=>{ gh=null; localStorage.removeItem(LS_GH); showAuth(true); $("auMsg").textContent="Mã truy cập đã hết hạn hoặc bị thu hồi – hãy dán mã mới."; $("auMsg").className="dsmsg err"; },0); return "Mã truy cập sai hoặc đã hết hạn."; }
   if(r.status===403) return /rate limit/i.test(m) ? "GitHub tạm giới hạn lượt gọi, thử lại sau." : "Mã truy cập chưa có quyền Contents: Read and write cho repo này.";
   if(r.status===404) return "Không thấy repo dữ liệu (sai tên, hoặc mã chưa được cấp quyền vào repo).";
   return `GitHub báo lỗi ${r.status}${m?": "+m:""}`;
