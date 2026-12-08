@@ -669,15 +669,30 @@ function stats(d,all){
   return {list,plan,done,byCat,nDone:list.filter(t=>t.status==="done").length,late:list.filter(isLate).length};
 }
 const GRP = {all:"Tất cả việc",done:"Đã xong",doing:"Đang làm",todo:"Chưa làm"};
+/* gộp các đoạn của việc nhiều ngày thành một mục */
+const tMins = t => t.mins ?? (t.end-t.start), dMins = t => t.doneMins ?? (t.status==="done"?t.end-t.start:0);
+function mergedTasks(){
+  const raw=[...tasks.values()].filter(t=>!t.deleted&&(!filter||t.cat===filter)).sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start);
+  const seen=new Set(), out=[];
+  for(const t of raw){
+    if(seen.has(t.id)) continue;
+    const ch=chainOf(t); ch.forEach(x=>seen.add(x.id));
+    if(ch.length<2){ out.push(t); continue; }
+    const f=ch[0], l=ch[ch.length-1], act=ch.filter(x=>x.status!=="skip");
+    const st=ch.every(x=>x.status==="done")?"done":ch.every(x=>x.status==="skip")?"skip":ch.some(x=>x.status==="doing"||x.status==="done")?"doing":"todo";
+    out.push({...f,status:st,end:l.end,endDate:l.date,chain:ch.map(x=>x.id),mins:act.reduce((a,x)=>a+x.end-x.start,0),doneMins:act.filter(x=>x.status==="done").reduce((a,x)=>a+x.end-x.start,0)});
+  }
+  return out;
+}
 function groups(){
-  const all=[...tasks.values()].filter(t=>!t.deleted&&(!filter||t.cat===filter)).sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start);
+  const all=mergedTasks();
   return {all, done:all.filter(t=>t.status==="done"), doing:all.filter(t=>t.status==="doing"), todo:all.filter(t=>t.status==="todo"), skip:all.filter(t=>t.status==="skip")};
 }
 let openGrp=null;
 function renderGrp(){
   if(!openGrp) return;
   const isCat=openGrp.startsWith("cat:"), ck=isCat?openGrp.slice(4):null;
-  const list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; const hrs=list.reduce((a,t)=>a+t.end-t.start,0);
+  const list=isCat?groups().all.filter(t=>t.cat===ck):groups()[openGrp]; const hrs=list.reduce((a,t)=>a+tMins(t),0);
   $("gTitle").textContent = isCat ? CATS[ck].label : GRP[openGrp] + (filter?` · ${CATS[filter].label}`:"");
   $("gOpen").hidden=!isCat; $("gOpen").dataset.cat=ck||"";
   if(isCat){ const nd=list.filter(t=>t.status==="done").length; $("gSub").textContent=`${list.length} việc · ${nd} đã xong · ${fmtH(hrs)}`; }
@@ -687,15 +702,16 @@ function renderGrp(){
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
     h+=`<li class="mrow ${t.status}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
-      <span class="d">${hm(t.start)}–${hm(t.end)}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}</small></span><span class="st">${STATUS[t.status]}</span></li>`;
+      <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${STATUS[t.status]}</span></li>`;
   }
   $("gList").innerHTML=h;
 }
+const fmtDM = d => { const x=pdate(d); return `${x.getDate()}/${x.getMonth()+1}`; };
 function openGroup(k){ openGrp=k; renderGrp(); $("gModal").hidden=false; $("gList").scrollTop=0; setTimeout(()=>$("gClose").focus(),20); }
 function closeGroup(){ openGrp=null; $("gModal").hidden=true; }
 function renderTiles(){
   // Tiến độ: toàn bộ việc đang có (mọi ngày), không phụ thuộc ngày đang xem hay giờ hiện tại
-  const g=groups(), act=g.all.filter(t=>t.status!=="skip"), plan=act.reduce((a,t)=>a+t.end-t.start,0), done=g.done.reduce((a,t)=>a+t.end-t.start,0), pct=plan?Math.round(done/plan*100):0;
+  const g=groups(), act=g.all.filter(t=>t.status!=="skip"), plan=act.reduce((a,t)=>a+tMins(t),0), done=act.reduce((a,t)=>a+dMins(t),0), pct=plan?Math.round(done/plan*100):0;
   $("stSub").textContent = filter ? `Toàn bộ ${CATS[filter].label.toLowerCase()}` : "Toàn bộ dữ liệu";
   const tile=(k,v,label,extra)=>`<button type="button" class="tile" data-grp="${k}"><span class="v">${v}</span><span class="k">${label}</span>${extra||""}</button>`;
   $("tiles").innerHTML=
@@ -708,7 +724,7 @@ function renderTiles(){
   let h="";
   for(const k of Object.keys(CATS)){
     const items=g.all.filter(t=>t.cat===k), act=items.filter(t=>t.status!=="skip"), nd=items.filter(t=>t.status==="done").length;
-    const cp=act.reduce((a,t)=>a+t.end-t.start,0), cd=act.filter(t=>t.status==="done").reduce((a,t)=>a+t.end-t.start,0);
+    const cp=act.reduce((a,t)=>a+tMins(t),0), cd=act.reduce((a,t)=>a+dMins(t),0);
     h+=`<button type="button" class="cc" data-cat="${k}" style="--cat:var(${CATS[k].v})" aria-label="Xem chi tiết ${CATS[k].label}">
       <span class="n">${CATS[k].label}</span><span class="c">${nd}<small>/${items.length} việc</small></span>
       <span class="tr"><i style="width:${cp?cd/cp*100:0}%"></i></span><span class="h">${fmtH(cd)}/${fmtH(cp)}</span><span class="go">Chi tiết ›</span></button>`; }
@@ -971,7 +987,7 @@ $("tiles").addEventListener("click",e=>{ const b=e.target.closest("[data-grp]");
 $("gClose").addEventListener("click",closeGroup);
 $("gModal").addEventListener("click",e=>{ if(e.target.id==="gModal") closeGroup(); });
 $("gList").addEventListener("click",e=>{
-  const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
+  const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t){ closeGroup(); openDlg(t); } } });
 for(const id of ["backlog","upcoming"]) $(id).addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
