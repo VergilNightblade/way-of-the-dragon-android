@@ -789,7 +789,7 @@ function renderWeek(){
   const tw=addDays(today(),-((pdate(today()).getDay()+6)%7)), dw=Math.round((pdate(mon)-pdate(tw))/(7*864e5));
   $("wkT").textContent = dw===0 ? "Tuần này" : dw===-1 ? "Tuần trước" : dw===1 ? "Tuần sau" : `Tuần ${pdate(mon).getDate()}/${pdate(mon).getMonth()+1}`;
   $("wkToday").hidden = viewDate===today();
-  $("wkSub").textContent = tp ? `${fmtH(td)} / ${fmtH(tp)} · ${Math.round(td/tp*100)}%` : "";
+  $("wkSub").textContent = "";
 }
 
 /* chuỗi các đoạn của một việc kéo dài nhiều ngày (cùng grp, hoặc nối 24:00 → 00:00 cùng tên + hạng mục) */
