@@ -39,6 +39,7 @@ button,input,select,textarea{font:inherit;color:inherit}:focus-visible{outline:2
 .dstore,#pageHead,#backlogSec{display:none!important}
 /* ---------- điện thoại (APK) ---------- */
 html.phone .page{max-width:none}
+html.phone .catpick button{font-size:13px;gap:5px}
 html.phone .drawer{max-height:calc((100dvh - 130px) / var(--z,1))}
 /* ---------- laptop (web) ---------- */
 html.desk body{font-size:15px}
@@ -269,6 +270,15 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .dlg .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .fld{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
 .fld input,.fld select,.fld textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;background:var(--bg);color:var(--ink);font-size:16px;font-family:var(--f-body);min-width:0}
+.catpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.catpick button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;min-height:44px;padding:8px 4px;font:500 14px var(--f-body);white-space:nowrap;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.catpick button i{width:8px;height:8px;border-radius:50%;background:var(--cat);flex:none}
+.catpick button[aria-checked="true"]{border-color:var(--cat);background:color-mix(in oklab,var(--cat) 22%,var(--bg));font-weight:600}
+.when2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:6px 8px;align-items:center}
+.when2 .wl{grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:2px}
+.when2 input{border:1px solid var(--line);border-radius:10px;padding:10px 10px;min-height:44px;background:var(--bg);color:var(--ink);font-size:16px;font-family:var(--f-body);min-width:0;width:100%;color-scheme:dark}
+.fhint{font-size:12px;color:var(--t200);margin-top:-4px}.fhint:empty{display:none}
+.more{display:flex;flex-direction:column;gap:12px}.more[hidden]{display:none}
 .acts{display:flex;gap:8px;justify-content:space-between;align-items:center}
 .err{font-size:13px;color:var(--bad)}
 </style>
@@ -368,14 +378,21 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 <div class="modal" id="modal" hidden>
   <form class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
     <h3 id="dlgTitle">Thêm việc</h3>
-    <label class="fld" for="fTitle">Tên việc<input id="fTitle" maxlength="140" autocomplete="off"></label>
-    <div class="g">
-      <label class="fld" for="fStart">Bắt đầu<input id="fStart" type="time" step="300" required></label>
-      <label class="fld" for="fEnd">Kết thúc<input id="fEnd" type="time" step="300" required></label>
-      <label class="fld" for="fCat">Hạng mục<select id="fCat"></select></label>
-      <label class="fld" for="fStatus">Trạng thái<select id="fStatus"></select></label>
+    <label class="fld" for="fTitle">Tên công việc<input id="fTitle" maxlength="140" autocomplete="off" placeholder="Ví dụ: Họp giao ban HSE"></label>
+    <div class="fld"><span id="fCatL">Hạng mục</span><div class="catpick" id="fCatPick" role="radiogroup" aria-labelledby="fCatL"></div><input type="hidden" id="fCat"></div>
+    <div class="when2">
+      <span class="wl" id="fSL">Bắt đầu</span>
+      <input id="fSDate" type="date" required aria-label="Ngày bắt đầu">
+      <input id="fStart" type="time" step="300" required aria-label="Giờ bắt đầu">
+      <span class="wl" id="fEL">Kết thúc</span>
+      <input id="fEDate" type="date" required aria-label="Ngày kết thúc">
+      <input id="fEnd" type="time" step="300" required aria-label="Giờ kết thúc">
     </div>
-    <label class="fld" for="fNote">Ghi chú<textarea id="fNote" rows="2" maxlength="1000"></textarea></label>
+    <div class="fhint" id="fSpan"></div>
+    <div class="more" id="fMore">
+      <label class="fld" for="fStatus">Trạng thái<select id="fStatus"></select></label>
+      <label class="fld" for="fNote">Ghi chú<textarea id="fNote" rows="2" maxlength="1000"></textarea></label>
+    </div>
     <div class="err" id="fErr" role="alert"></div>
     <div class="acts">
       <button class="btn link" type="button" id="fDel" style="color:var(--bad)">Xoá</button>
@@ -748,7 +765,21 @@ function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); rende
 
 /* hộp thoại */
 let editing=null, delArmed=false;
-$("fCat").innerHTML=Object.entries(CATS).map(([k,c])=>`<option value="${k}">${c.label}</option>`).join("");
+$("fCatPick").innerHTML=Object.entries(CATS).map(([k,c])=>`<button type="button" role="radio" aria-checked="false" data-v="${k}" style="--cat:var(${c.v})"><i></i>${c.label}</button>`).join("");
+function setCat(k){ $("fCat").value=k; for(const b of $("fCatPick").children) b.setAttribute("aria-checked",String(b.dataset.v===k)); }
+$("fCatPick").addEventListener("click",e=>{ const b=e.target.closest("[data-v]"); if(b) setCat(b.dataset.v); });
+$("fCatPick").addEventListener("keydown",e=>{ if(!/Arrow(Left|Right|Up|Down)/.test(e.key)) return; e.preventDefault();
+  const ks=Object.keys(CATS), i=ks.indexOf($("fCat").value), n=ks[(i+(/Right|Down/.test(e.key)?1:ks.length-1))%ks.length]; setCat(n); $("fCatPick").querySelector(`[data-v="${n}"]`).focus(); });
+const dayDiff=(a,b)=>Math.round((pdate(b)-pdate(a))/864e5);
+function spanHint(){
+  const sd=$("fSDate").value, ed=$("fEDate").value; let t="";
+  if(sd&&ed){ const n=dayDiff(sd,ed)+1; if(n>1&&n<=14) t=`Kéo dài ${n} ngày – sẽ tạo ${n} mục, mỗi ngày một mục.`; }
+  $("fSpan").textContent=t;
+}
+let lastSDate="";
+$("fSDate").addEventListener("change",()=>{ const sd=$("fSDate").value, ed=$("fEDate").value;
+  if(sd && (!ed || ed===lastSDate || ed<sd)) $("fEDate").value=sd; lastSDate=sd; spanHint(); });
+$("fEDate").addEventListener("change",spanHint);
 $("fStatus").innerHTML=Object.entries(STATUS).map(([k,s])=>`<option value="${k}">${s}</option>`).join("");
 function openDlg(t){
   if(!ready) return;
@@ -756,18 +787,30 @@ function openDlg(t){
   const isNew=!tasks.has(editing.id);
   $("dlgTitle").textContent=isNew?"Thêm việc":"Sửa việc";
   $("fTitle").value=editing.title; $("fStart").value=hm(editing.start); $("fEnd").value=editing.end>=1440?"23:59":hm(editing.end);
-  $("fCat").value=editing.cat; $("fStatus").value=editing.status; $("fNote").value=editing.note||"";
+  $("fSDate").value=editing.date; $("fEDate").value=editing.date; lastSDate=editing.date; spanHint();
+  setCat(editing.cat); $("fStatus").value=editing.status; $("fNote").value=editing.note||"";
+  $("fMore").hidden=isNew;
   $("fDel").hidden=isNew; $("fDel").textContent="Xoá"; delArmed=false; $("fErr").textContent="";
   $("modal").hidden=false; setTimeout(()=>$("fTitle").focus(),20);
 }
 const closeDlg=()=>{ $("modal").hidden=true; editing=null; };
 $("dlg").addEventListener("submit",e=>{
   e.preventDefault(); if(!editing) return;
-  const s=toMin($("fStart").value), e0=toMin($("fEnd").value), en=e0===1439?1440:e0;
-  if(!$("fTitle").value.trim()){ $("fErr").textContent="Nhập tên việc."; return; }
-  if(!(en>s)){ $("fErr").textContent="Giờ kết thúc phải sau giờ bắt đầu (trong cùng ngày)."; return; }
-  Object.assign(editing,{title:$("fTitle").value.trim(),start:s,end:en,cat:$("fCat").value,status:$("fStatus").value,note:$("fNote").value.trim()});
-  saveTask(editing); closeDlg();
+  const title=$("fTitle").value.trim(), sd=$("fSDate").value, ed=$("fEDate").value;
+  if(!title){ $("fErr").textContent="Nhập tên công việc."; $("fTitle").focus(); return; }
+  if(!sd||!ed||!$("fStart").value||!$("fEnd").value){ $("fErr").textContent="Chọn đủ ngày và giờ bắt đầu, kết thúc."; return; }
+  const s=toMin($("fStart").value), e0=toMin($("fEnd").value), en=e0===1439?1440:e0, days=dayDiff(sd,ed);
+  if(days<0 || (days===0 && !(en>s))){ $("fErr").textContent="Thời điểm kết thúc phải sau thời điểm bắt đầu."; return; }
+  if(days>13){ $("fErr").textContent="Một việc kéo dài tối đa 14 ngày."; return; }
+  const base={title,cat:$("fCat").value,status:$("fStatus").value,note:$("fNote").value.trim()};
+  if(days===0){ Object.assign(editing,base,{date:sd,start:s,end:en}); saveTask(editing); closeDlg(); return; }
+  // nhiều ngày: tách thành mỗi ngày một mục
+  for(let i=0;i<=days;i++){
+    const d=addDays(sd,i), a=i===0?s:0, b=i===days?en:1440;
+    if(b<=a) continue;
+    saveTask(i===0 ? Object.assign(editing,base,{date:d,start:a,end:b}) : {...base,id:uid(),date:d,start:a,end:b});
+  }
+  closeDlg();
 });
 $("fDel").addEventListener("click",()=>{ if(!delArmed){ delArmed=true; $("fDel").textContent="Bấm lần nữa để xoá"; return; } saveTask({...editing,deleted:true}); closeDlg(); });
 $("fCancel").addEventListener("click",closeDlg);
