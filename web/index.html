@@ -483,8 +483,6 @@ function applyRoute(){ filter = BY_SLUG[location.hash.slice(1)] || null; render(
 window.addEventListener("hashchange", applyRoute);
 const STATUS = {todo:"Chưa làm",doing:"Đang làm",done:"Xong",skip:"Bỏ qua"};
 const WD = ["CN","T2","T3","T4","T5","T6","T7"];
-const SAMPLE = [[450,480,"Lên kế hoạch ngày","personal"],[480,600,"Kiểm tra hiện trường xưởng","work"],[600,690,"Cập nhật hồ sơ tuân thủ","work"],
-  [810,900,"Viết luận văn","study"],[1050,1110,"Chạy bộ","personal"],[1200,1290,"Đọc tài liệu nghiên cứu","study"]];
 const LS_TASKS="planner.tasks.v1";
 
 const $ = id => document.getElementById(id);
@@ -762,7 +760,7 @@ function renderList(){
   const all=dayTasks(viewDate), list=filter?all.filter(t=>t.cat===filter):all, isToday=viewDate===today(), nm=nowMin();
   if(filter && all.length && !list.length){ $("list").innerHTML=`<li class="empty">Chưa có ${CATS[filter].label.toLowerCase()} trong ngày này.</li>`; return; }
   if(!list.length){
-    $("list").innerHTML=`<li class="empty">Chưa có việc nào trong ngày này.${ready?`<button class="btn" id="useSample" type="button">Thêm lịch mẫu</button>`:""}</li>`;
+    $("list").innerHTML=`<li class="empty">Chưa có việc nào trong ngày này.</li>`;
     return;
   }
   const sep = () => `<li class="nowsep" aria-label="Thời điểm hiện tại">${hm(nm)} bây giờ</li>`;
@@ -1006,7 +1004,6 @@ document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(!$("mod
 /* tương tác */
 $("list").addEventListener("click",e=>{
   const gc=e.target.closest("[data-gocat]"); if(gc){ go(gc.dataset.gocat); return; }
-  if(e.target.closest("#useSample")){ for(const [s,en,ti,c] of SAMPLE) saveTask({id:uid(),date:viewDate,title:ti,start:s,end:en,cat:c,status:"todo",note:""}); return; }
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".row"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t,!filter); }
 });
