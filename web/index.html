@@ -295,24 +295,17 @@ html.desk .cal .ev{font-size:11px}
 </section>
 
 <footer class="tokf" id="tokf" aria-label="Hạn token GitHub">
-  <div class="tokl">Token GitHub hết hạn</div>
-  <div class="tokd" id="tokDate">—</div>
-  <div class="tokc" id="tokCount" role="timer" aria-live="off">—</div>
+  <button type="button" id="tokEdit" title="Bấm để đổi ngày hết hạn khi đã gia hạn token"><span id="tokLine">—</span></button>
   <input type="date" id="tokIn" hidden aria-label="Ngày hết hạn mới">
-  <button class="btn link" id="tokEdit" type="button">Đã gia hạn? Đổi ngày</button>
 </footer>
 </div>
 <style>
-.tokf{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:8px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:center;--tc:var(--good)}
-.tokf.warn{--tc:#e0a526;border-color:color-mix(in oklab,var(--tc) 55%,var(--line))}
-.tokf.bad{--tc:var(--bad);border-color:color-mix(in oklab,var(--tc) 60%,var(--line))}
-.tokl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.tokd{font-size:15px;font-weight:600}
-.tokc{font:600 20px var(--f-mono);color:var(--tc);font-variant-numeric:tabular-nums}
-.tokc small{font-size:12px;font-weight:400;color:var(--muted)}
-.tokf input{margin:6px 0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.tokf{margin-top:4px;text-align:center;font-size:13px;color:var(--muted)}
+.tokf button{all:unset;cursor:pointer;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+.tokf button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.tokf.warn button{color:#e0a526}.tokf.bad button{color:var(--bad)}
+.tokf input{margin:6px 6px 0;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 .tokf input[hidden]{display:none}
-html.desk .tokf{flex-direction:row;justify-content:center;gap:18px;flex-wrap:wrap;grid-column:1/-1}
 </style>
 
 <style>
@@ -1078,17 +1071,16 @@ let lastMin=-1, lastDay=today();
 const LS_TOK="planner.tokexp.v1", TOK_DEFAULT="2027-01-07";
 const tokExp=()=>{ const v=lsGet(LS_TOK,TOK_DEFAULT), m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v)||/^(\d{4})-(\d{2})-(\d{2})$/.exec(TOK_DEFAULT); return new Date(+m[1],+m[2]-1,+m[3],23,59,59); };  // hết hạn cuối ngày đó
 function renderTok(now){
-  const e=tokExp(), diff=e-now, f=$("tokf"), ds=e.toLocaleDateString("vi-VN",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
-  $("tokDate").textContent=ds;
-  if(diff<=0){ f.className="tokf bad"; $("tokCount").innerHTML="ĐÃ HẾT HẠN — hãy tạo token mới"; return; }
+  const e=tokExp(), diff=e-now, f=$("tokf"), ds=`${pad(e.getDate())}/${pad(e.getMonth()+1)}/${e.getFullYear()}`;
+  if(diff<=0){ f.className="tokf bad"; $("tokLine").textContent=`Token hết hạn ${ds} · ĐÃ HẾT HẠN`; return; }
   const dd=Math.floor(diff/864e5), hh=Math.floor(diff%864e5/36e5), mm=Math.floor(diff%36e5/6e4), ss=Math.floor(diff%6e4/1e3);
   f.className="tokf"+(dd<=3?" bad":dd<=14?" warn":"");
-  $("tokCount").innerHTML=`Còn ${dd} ngày <small>${pad(hh)}:${pad(mm)}:${pad(ss)}</small>`;
+  $("tokLine").textContent=`Token hết hạn ${ds} · còn ${dd} ngày ${pad(hh)}:${pad(mm)}:${pad(ss)}`;
 }
 $("tokEdit").addEventListener("click",()=>{
   const i=$("tokIn"), e=tokExp();
-  if(i.hidden){ i.value=`${e.getFullYear()}-${pad(e.getMonth()+1)}-${pad(e.getDate())}`; i.hidden=false; $("tokEdit").textContent="Lưu ngày hết hạn"; i.focus(); }
-  else { if(i.value){ lsSet(LS_TOK,i.value); } i.hidden=true; $("tokEdit").textContent="Đã gia hạn? Đổi ngày"; renderTok(new Date()); }
+  if(i.hidden){ i.value=`${e.getFullYear()}-${pad(e.getMonth()+1)}-${pad(e.getDate())}`; i.hidden=false; $("tokLine").textContent="Lưu ngày mới"; i.focus(); }
+  else { if(i.value){ lsSet(LS_TOK,i.value); } i.hidden=true; renderTok(new Date()); }
 });
 
 function tick(){
