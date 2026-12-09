@@ -235,7 +235,8 @@ html.desk .cal .ev{font-size:11px}
 .shwrap{position:relative;overflow:hidden}
 .shtab tr[data-id]{touch-action:pan-y;transition:transform .22s ease,opacity .3s}
 .shtab tr.drag{transition:none;user-select:none;-webkit-user-select:none}
-.shx{all:unset;position:absolute;right:0;width:64px;display:grid;place-items:center;background:#c62f2f;color:#fff;font:700 18px var(--f-mono);cursor:pointer;z-index:1;box-sizing:border-box}
+.shx{all:unset;position:absolute;right:8px;width:46px;display:grid;place-items:center;background:color-mix(in oklab,var(--t300) 16%,var(--surface));color:var(--t300);border:1.5px solid var(--t300);border-radius:12px;font:600 18px var(--f-body);letter-spacing:0;cursor:pointer;z-index:1;box-sizing:border-box;transition:background .15s}
+.shx:hover,.shx:active,.shx:focus-visible{background:var(--t300);color:var(--bg)}
 .shx[hidden]{display:none}
 .shtab{width:100%;border-collapse:collapse;table-layout:fixed}
 .shtab .c1{width:9%}.shtab .c2{width:29%}.shtab .c3{width:25%}.shtab .c4{width:24%}.shtab .c5{width:13%}
@@ -1008,7 +1009,7 @@ $("shopBody").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.tagNa
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá */
 function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen=null; } $("shopX").hidden=true; }
 function swShow(tr){ const w=$("shopBox").querySelector(".shwrap").getBoundingClientRect(), r=tr.getBoundingClientRect(), x=$("shopX");
-  x.style.top=(r.top-w.top)+"px"; x.style.height=r.height+"px"; x.hidden=false; x.dataset.id=tr.dataset.id; }
+  x.style.top=(r.top-w.top+8)+"px"; x.style.height=(r.height-16)+"px"; x.hidden=false; x.dataset.id=tr.dataset.id; }
 $("shopBody").addEventListener("pointerdown",e=>{
   const tr=e.target.closest("tr[data-id]"); if(!tr||e.button>0) return;
   if(swOpen&&swOpen!==tr) swClose();
