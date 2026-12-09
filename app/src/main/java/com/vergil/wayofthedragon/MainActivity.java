@@ -7,7 +7,15 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,6 +24,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
 import android.provider.MediaStore;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -26,7 +35,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.json.JSONObject;
 
@@ -57,6 +68,10 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastUpdateCheck = 0;
+    private FrameLayout splash;
+    private UpdateBar bar;
+    private TextView pct;
+    private boolean splashDone = false;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -76,7 +91,10 @@ public class MainActivity extends Activity {
         root.addView(statusPad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(navPad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
-        setContentView(root);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(Color.BLACK);
+        frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(frame);
         applyInsets(root);
 
         WebSettings s = web.getSettings();
@@ -115,8 +133,114 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl(START_URL);
+        if (saved != null) {
+            web.restoreState(saved);
+        } else if (online()) {
+            buildSplash(frame);                    // có mạng: màn hình "Đang cập nhật" trước khi vào app
+            startupUpdate();
+        } else {
+            web.loadUrl(START_URL);
+        }
+    }
+
+    private boolean online() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) { return false; }
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    /** Thanh tiến độ: nền teal đậm của theme, phần đã tải sáng dần từ trái sang phải. */
+    private static final class UpdateBar extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+        private int percent = 0;
+        UpdateBar(android.content.Context c) { super(c); track.setColor(Color.rgb(0, 77, 64)); }
+        void setPercent(int p) { percent = Math.max(0, Math.min(100, p)); invalidate(); }
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), rad = h / 2f;
+            r.set(0, 0, w, h);
+            cv.drawRoundRect(r, rad, rad, track);
+            float fw = w * percent / 100f;
+            if (fw < 1f) return;
+            fill.setShader(new LinearGradient(0, 0, Math.max(fw, 1f), 0, Color.rgb(38, 166, 154), Color.rgb(178, 223, 219), Shader.TileMode.CLAMP));
+            r.set(0, 0, fw, h);
+            cv.drawRoundRect(r, rad, rad, fill);
+        }
+    }
+
+    private void buildSplash(FrameLayout frame) {
+        splash = new FrameLayout(this);
+        splash.setBackgroundColor(Color.BLACK);          // đúng nền đen của trang chính
+        splash.setClickable(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView label = new TextView(this);
+        label.setText("Đang cập nhật");
+        label.setTextColor(Color.rgb(224, 242, 241));
+        label.setTextSize(18);
+        label.setLetterSpacing(0.04f);
+        label.setGravity(Gravity.CENTER);
+        bar = new UpdateBar(this);
+        pct = new TextView(this);
+        pct.setText("0%");
+        pct.setTextColor(Color.rgb(127, 163, 158));
+        pct.setTypeface(Typeface.MONOSPACE);
+        pct.setTextSize(15);
+        pct.setGravity(Gravity.CENTER);
+        col.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(240), dp(10));
+        bp.topMargin = dp(16);
+        col.addView(bar, bp);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pp.topMargin = dp(12);
+        col.addView(pct, pp);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        splash.addView(col, cp);
+        frame.addView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void setProgress(int p) {
+        if (bar != null) bar.setPercent(p);
+        if (pct != null) pct.setText(p + "%");
+    }
+
+    /** Tải bản giao diện mới nhất trong khi hiện màn hình cập nhật; xong (hoặc lỗi / quá 15 giây) thì vào app. */
+    private void startupUpdate() {
+        lastUpdateCheck = System.currentTimeMillis();
+        ui.postDelayed(this::finishSplash, 15000);
+        io.execute(() -> {
+            boolean fresh = false;
+            try { fresh = Updater.check(getApplicationContext(), p -> ui.post(() -> { if (!splashDone) setProgress(p); })); }
+            catch (Exception ignored) { }
+            final boolean isNew = fresh;
+            ui.post(() -> {
+                if (splashDone) {                            // tải xong sau khi đã vào app (mạng chậm): báo trang tự tải lại khi rảnh
+                    if (isNew && web != null) web.evaluateJavascript("window.__wotdUpdate&&window.__wotdUpdate()", null);
+                    return;
+                }
+                setProgress(100);
+                ui.postDelayed(this::finishSplash, 350);
+            });
+        });
+    }
+
+    private void finishSplash() {
+        if (splashDone || web == null) return;
+        splashDone = true;
+        web.loadUrl(START_URL);                              // bản đã tải (nếu có) được dùng ngay khi trang mở
+        if (splash != null) {
+            final View s = splash;
+            s.animate().alpha(0f).setStartDelay(250).setDuration(250).withEndAction(() -> {
+                ViewGroup parent = (ViewGroup) s.getParent();
+                if (parent != null) parent.removeView(s);
+            }).start();
+            splash = null;
+        }
     }
 
     /** Kiểm tra bản giao diện mới trên mạng (nền); có bản mới thì báo cho trang tự tải lại khi rảnh. */

@@ -23,6 +23,9 @@ import java.security.MessageDigest;
 final class Updater {
     static final String URL = "https://vergilnightblade.github.io/way-of-the-dragon-android/index.html";
 
+    /** Báo tiến độ tải (0–100). */
+    interface Progress { void on(int percent); }
+
     private Updater() { }
 
     private static File file(Context c) { return new File(new File(c.getFilesDir(), "update"), "index.html"); }
@@ -60,7 +63,9 @@ final class Updater {
     }
 
     /** Tải bản mới nhất; trả về true nếu có bản KHÁC bản đang lưu. Gọi trong luồng nền. */
-    static boolean check(Context c) {
+    static boolean check(Context c) { return check(c, null); }
+
+    static boolean check(Context c, Progress pg) {
         HttpURLConnection h = null;
         try {
             SharedPreferences sp = prefs(c);
@@ -69,19 +74,29 @@ final class Updater {
             h.setConnectTimeout(12000);
             h.setReadTimeout(20000);
             h.setRequestProperty("Cache-Control", "no-cache");
+            h.setRequestProperty("Accept-Encoding", "identity");   // để Content-Length đúng với số byte đọc, tính % chính xác
+            if (pg != null) pg.on(0);
             if (h.getResponseCode() != 200) return false;
             String host = h.getURL().getHost();
             if (!"https".equals(h.getURL().getProtocol()) || !host.endsWith(".github.io")) return false;
+            long total = h.getContentLengthLong();
+            if (total <= 0) total = sp.getLong("len", 200000);
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             try (InputStream in = h.getInputStream()) {
-                byte[] buf = new byte[16384]; int n;
-                while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); if (b.size() > 4_000_000) return false; }
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) {
+                    b.write(buf, 0, n);
+                    if (b.size() > 4_000_000) return false;
+                    if (pg != null) pg.on((int) Math.min(99, b.size() * 100L / total));
+                }
             }
             byte[] body = b.toByteArray();
             String text = new String(body, StandardCharsets.UTF_8);
             if (body.length < 20000 || !text.contains("</html>") || !text.contains("Way of the Dragon")) return false;
             StringBuilder sha = new StringBuilder();
             for (byte x : MessageDigest.getInstance("SHA-256").digest(body)) sha.append(String.format("%02x", x));
+            sp.edit().putLong("len", body.length).apply();
+            if (pg != null) pg.on(100);
             if (sha.toString().equals(sp.getString("sha", "")) && file(c).exists()) return false;
             File f = file(c);
             f.getParentFile().mkdirs();
