@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 
@@ -15,13 +16,15 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Nhắc việc: trang app gửi xuống danh sách [{k, at, title, text, every?, until?}] (mili giây).
- * Mỗi mục là một báo thức hệ thống; danh sách được lưu lại để đặt lại sau khi khởi động máy.
- * Mục có "every" + "until" là nhắc lặp: cứ mỗi "every" ms lại báo một lần cho tới "until" (hạn chót).
- * Việc được bấm hoàn thành thì app gửi danh sách mới (không còn mục đó) và chuỗi lặp bị huỷ.
+ * Nhắc việc: trang app gửi xuống danh sách [{k, at, title, text, ...}] (mili giây).
+ *  - Mục thường: một thông báo đúng giờ (nhắc trước 10 phút).
+ *  - Mục "ongoing" (từ giờ bắt đầu): thông báo KHÔNG thể gạt tắt (bị gạt thì tự hiện lại), có nút "Hoàn thành".
+ *    Nó chỉ mất khi bấm "Hoàn thành" (đánh dấu xong rồi đẩy lên GitHub) hoặc khi chạm hạn chót "until".
+ *  - Mục "cancel": đến giờ thì gỡ thông báo của khoá được nêu (dùng để gỡ ở hạn chót).
+ * Danh sách được lưu lại để đặt lại sau khi khởi động máy.
  */
 final class Reminders {
-    static final String CHANNEL = "reminders";
+    static final String CHANNEL = "reminders", CHANNEL_QUIET = "running";
     private static final String PREFS = "reminders", KEY_LIST = "list";
 
     private Reminders() { }
@@ -56,34 +59,48 @@ final class Reminders {
         schedule(c, json);
     }
 
-    /** Đặt báo thức cho các mục còn ở tương lai (mục lặp: lần kế tiếp còn trước hạn chót). */
+    /** Đặt báo thức cho các mục còn ở tương lai; việc đang diễn ra mà chưa có thông báo thì hiện ngay. */
     static void schedule(Context c, String json) {
         long now = System.currentTimeMillis();
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         try {
             JSONArray a = new JSONArray(json);
             for (int n = 0; n < a.length(); n++) {
                 JSONObject o = a.getJSONObject(n);
-                long at = o.optLong("at", 0), every = o.optLong("every", 0), until = o.optLong("until", 0);
-                if (every > 0 && until > 0 && at <= now) {                 // chuỗi lặp đã bắt đầu: tìm lần kế tiếp
-                    at = at + ((now - at) / every + 1) * every;
+                long at = o.optLong("at", 0), until = o.optLong("until", 0);
+                String key = o.getString("k");
+                boolean ongoing = o.optBoolean("ongoing", false);
+                if (ongoing && at <= now && now < until) {                 // đang diễn ra
+                    if (!isShowing(nm, key.hashCode())) {
+                        show(c, key.hashCode(), o.optString("title", ""), o.optString("text", ""), true, o.optString("tid", ""), until, true);
+                    }
+                    continue;
                 }
-                if (at <= now || (until > 0 && at >= until)) continue;
-                arm(c, o.getString("k"), at, o.optString("title", ""), o.optString("text", ""), every, until);
+                if (at <= now) continue;
+                arm(c, key, at, o);
             }
         } catch (Exception ignored) { }
     }
 
+    private static boolean isShowing(NotificationManager nm, int id) {
+        try {
+            for (android.service.notification.StatusBarNotification sn : nm.getActiveNotifications()) if (sn.getId() == id) return true;
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     /** Đặt một báo thức hệ thống. */
-    static void arm(Context c, String key, long at, String title, String text, long every, long until) {
+    static void arm(Context c, String key, long at, JSONObject o) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         Intent i = intentFor(c, key);
         i.putExtra("k", key);
-        i.putExtra("title", title);
-        i.putExtra("text", text);
+        i.putExtra("title", o.optString("title", ""));
+        i.putExtra("text", o.optString("text", ""));
         i.putExtra("nid", key.hashCode());
-        i.putExtra("at", at);
-        i.putExtra("every", every);
-        i.putExtra("until", until);
+        i.putExtra("ongoing", o.optBoolean("ongoing", false));
+        i.putExtra("tid", o.optString("tid", ""));
+        i.putExtra("until", o.optLong("until", 0));
+        i.putExtra("cancel", o.optString("cancel", ""));
         PendingIntent p = PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
             if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
@@ -96,43 +113,66 @@ final class Reminders {
         }
     }
 
-    /** Một lần báo của chuỗi lặp vừa nổ: hiện thông báo rồi đặt lần kế tiếp nếu còn trước hạn chót. */
+    /** Một báo thức vừa nổ. */
     static void fired(Context c, Intent in) {
-        long every = in.getLongExtra("every", 0), until = in.getLongExtra("until", 0), at = in.getLongExtra("at", 0);
-        long now = System.currentTimeMillis();
-        String text = in.getStringExtra("text");
-        if (every > 0 && until > 0) {
-            if (now >= until) return;                                        // đã chạm hạn chót: dừng
-            long left = (until - now + 59999) / 60000;
-            text = (text == null ? "" : text) + " · còn " + (left >= 60 ? (left / 60) + " giờ " + (left % 60 > 0 ? (left % 60) + " phút" : "") : left + " phút");
-            long next = Math.max(at, now) + every;
-            if (next < until) arm(c, in.getStringExtra("k"), next, in.getStringExtra("title"), in.getStringExtra("text"), every, until);
+        String cancel = in.getStringExtra("cancel");
+        if (cancel != null && !cancel.isEmpty()) {                          // hạn chót: gỡ thông báo đang giữ
+            ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(cancel.hashCode());
+            return;
         }
-        show(c, in.getIntExtra("nid", 0), in.getStringExtra("title"), text == null ? "" : text.trim());
+        boolean ongoing = in.getBooleanExtra("ongoing", false);
+        long until = in.getLongExtra("until", 0);
+        if (ongoing && until > 0 && System.currentTimeMillis() >= until) return;
+        show(c, in.getIntExtra("nid", 0), in.getStringExtra("title"), in.getStringExtra("text"),
+                ongoing, in.getStringExtra("tid"), until, false);
     }
 
-    /** Hiện một thông báo ngay. */
+    /** Hiện một thông báo ngay (thông báo thử / nhắc thường). */
     static void show(Context c, int nid, String title, String text) {
+        show(c, nid, title, text, false, "", 0, false);
+    }
+
+    /** Hiện thông báo. ongoing: không gạt được + nút Hoàn thành; quiet: hiện lại âm thầm (không rung/chuông). */
+    static void show(Context c, int nid, String title, String text, boolean ongoing, String tid, long until, boolean quiet) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        String ch = quiet ? CHANNEL_QUIET : CHANNEL;
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Nhắc việc", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Nhắc trước giờ, rồi nhắc liên tục từ giờ bắt đầu cho tới khi xong việc hoặc hết hạn");
-            nm.createNotificationChannel(ch);
+            NotificationChannel a = new NotificationChannel(CHANNEL, "Nhắc việc", NotificationManager.IMPORTANCE_HIGH);
+            a.setDescription("Nhắc trước giờ và từ giờ bắt đầu cho tới khi bấm Hoàn thành hoặc hết hạn");
+            nm.createNotificationChannel(a);
+            NotificationChannel q = new NotificationChannel(CHANNEL_QUIET, "Việc đang diễn ra", NotificationManager.IMPORTANCE_LOW);
+            q.setDescription("Thông báo giữ cố định cho tới khi việc hoàn thành");
+            nm.createNotificationChannel(q);
         }
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent tap = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(c, CHANNEL)
-                : new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+                ? new Notification.Builder(c, ch)
+                : new Notification.Builder(c).setPriority(quiet ? Notification.PRIORITY_LOW : Notification.PRIORITY_HIGH)
+                        .setDefaults(quiet ? 0 : Notification.DEFAULT_ALL);
+        String t = title == null || title.isEmpty() ? "Way of the Dragon" : title;
+        String body = text == null ? "" : text;
         b.setSmallIcon(R.drawable.ic_stat_logo)
                 .setColor(0xFF004D40)
-                .setContentTitle(title == null || title.isEmpty() ? "Way of the Dragon" : title)
-                .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentTitle(t)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setAutoCancel(true)
-                .setOnlyAlertOnce(false)
                 .setContentIntent(tap);
+        if (ongoing && tid != null && !tid.isEmpty()) {
+            Intent done = new Intent(c, DoneReceiver.class).setData(Uri.parse("wotd://done/" + Uri.encode(tid))).putExtra("tid", tid);
+            PendingIntent donePi = PendingIntent.getBroadcast(c, 2, done, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Intent del = new Intent(c, DeleteReceiver.class).setData(Uri.parse("wotd://del/" + Uri.encode(tid)))
+                    .putExtra("tid", tid).putExtra("nid", nid).putExtra("title", t).putExtra("text", body).putExtra("until", until);
+            PendingIntent delPi = PendingIntent.getBroadcast(c, 3, del, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Action.Builder ab = Build.VERSION.SDK_INT >= 23
+                    ? new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat_logo), "✔ Hoàn thành", donePi)
+                    : null;
+            if (ab != null) b.addAction(ab.build());
+            b.setOngoing(true).setAutoCancel(false).setDeleteIntent(delPi).setOnlyAlertOnce(quiet);
+        } else {
+            b.setAutoCancel(true);
+        }
         nm.notify(nid, b.build());
     }
 }

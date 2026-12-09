@@ -32,7 +32,7 @@ import java.util.Map;
  */
 final class BgSync {
     private static final String PREFS = "bgsync";
-    private static final long EVERY = 30 * 60_000L, HORIZON = 45L * 864_00000L, REM_LEAD = 10 * 60_000L, REM_EVERY = 5 * 60_000L;
+    private static final long EVERY = 30 * 60_000L, HORIZON = 45L * 864_00000L, REM_LEAD = 10 * 60_000L;
 
     private BgSync() { }
 
@@ -74,6 +74,7 @@ final class BgSync {
         SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String repo = sp.getString("repo", ""), path = sp.getString("path", ""), token = sp.getString("token", "");
         if (repo.isEmpty() || token.isEmpty()) return;
+        synchronized (LOCK) { flushPending(c); }
         try {
             HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/" + repo + "/contents/"
                     + (path.isEmpty() ? "data.json" : path)).openConnection();
@@ -199,8 +200,13 @@ final class BgSync {
             if (dl <= now) continue;
             String title = t.optString("title", ""), lbl = catLabel(t.optString("cat"));
             long lead = s - REM_LEAD;
-            if (lead > now) out.add(rem(t.optString("id") + ":p", lead, title, "Bắt đầu lúc " + hm(start) + " · " + lbl, 0, 0));
-            out.add(rem(t.optString("id") + ":s", s, title, "Đến giờ: " + hm(start) + "–" + (end >= 1440 ? "24:00" : hm(end)) + " · " + lbl, REM_EVERY, dl));
+            String id = t.optString("id");
+            if (lead > now) out.add(rem(id + ":p", lead, title, "Bắt đầu lúc " + hm(start) + " · " + lbl, null, 0));
+            // từ giờ bắt đầu: thông báo giữ cố định (có nút Hoàn thành) cho tới hạn chót; mục :e gỡ nó ở hạn chót
+            out.add(rem(id + ":s", s, title, "Đến giờ: " + hm(start) + "–" + (end >= 1440 ? "24:00" : hm(end)) + " · " + lbl, id, dl));
+            JSONObject e = new JSONObject();
+            e.put("k", id + ":e"); e.put("at", dl); e.put("cancel", id + ":s");
+            out.add(e);
         }
         Collections.sort(out, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
         JSONArray arr = new JSONArray();
@@ -208,11 +214,133 @@ final class BgSync {
         return arr;
     }
 
-    private static JSONObject rem(String k, long at, String title, String text, long every, long until) throws Exception {
+    private static JSONObject rem(String k, long at, String title, String text, String tid, long until) throws Exception {
         JSONObject o = new JSONObject();
         o.put("k", k); o.put("at", at); o.put("title", title); o.put("text", text);
-        if (every > 0) { o.put("every", every); o.put("until", until); }
+        if (tid != null) { o.put("ongoing", true); o.put("tid", tid); o.put("until", until); }
         return o;
+    }
+
+    // ---- bấm "Hoàn thành" từ thông báo ----
+
+    private static File localFile(Context c) { return new File(c.getFilesDir(), "tasks.json"); }
+
+    private static List<JSONObject> readLocal(Context c) {
+        List<JSONObject> out = new ArrayList<>();
+        try {
+            File f = localFile(c);
+            if (!f.exists()) return out;
+            JSONArray a = new JSONArray(readAll(new FileInputStream(f)));
+            for (int n = 0; n < a.length(); n++) { JSONObject o = a.optJSONObject(n); if (o != null) out.add(o); }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private static void writeLocal(Context c, List<JSONObject> list) throws Exception {
+        JSONArray a = new JSONArray();
+        for (JSONObject o : list) a.put(o);
+        File f = localFile(c), tmp = new File(c.getFilesDir(), "tasks.json.tmp");
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+            o.write(a.toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync();
+        }
+        if (!tmp.renameTo(f)) throw new Exception("rename failed");
+    }
+
+    /** Việc đã được đánh dấu xong (hoặc không còn) trong dữ liệu trên máy? */
+    static boolean isDone(Context c, String tid) {
+        for (JSONObject o : readLocal(c)) if (tid.equals(o.optString("id"))) {
+            String st = o.optString("status", "todo");
+            return o.optBoolean("deleted", false) || st.equals("done") || st.equals("skip");
+        }
+        return false;
+    }
+
+    private static final Object LOCK = new Object();
+
+    /** Đánh dấu xong cả chuỗi đoạn của việc, gỡ thông báo, đặt lại nhắc và đẩy lên GitHub. */
+    static void complete(Context c, String tid) {
+        ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel((tid + ":s").hashCode());
+        synchronized (LOCK) {
+            try {
+                List<JSONObject> all = readLocal(c);
+                JSONObject t = null;
+                for (JSONObject o : all) if (tid.equals(o.optString("id"))) t = o;
+                if (t == null) return;
+                long now = System.currentTimeMillis();
+                SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                java.util.Set<String> pend = new java.util.HashSet<>(sp.getStringSet("pending", new java.util.HashSet<String>()));
+                for (JSONObject seg : chain(t, all)) {
+                    seg.put("status", "done");
+                    seg.put("updatedAt", now);
+                    pend.add(seg.optString("id"));
+                }
+                writeLocal(c, all);
+                sp.edit().putStringSet("pending", pend).apply();
+                Reminders.apply(c, build(all).toString());
+            } catch (Exception ignored) { }
+            flushPending(c);
+        }
+    }
+
+    static void flushPendingAsync(Context c) { synchronized (LOCK) { flushPending(c); } }
+
+    /** Đẩy các việc đã hoàn thành từ thông báo lên GitHub (thử lại ở lần sau nếu mất mạng). */
+    static void flushPending(Context c) {
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        java.util.Set<String> pend = sp.getStringSet("pending", null);
+        String repo = sp.getString("repo", ""), path = sp.getString("path", ""), token = sp.getString("token", "");
+        if (pend == null || pend.isEmpty() || repo.isEmpty() || token.isEmpty()) return;
+        String api = "https://api.github.com/repos/" + repo + "/contents/" + (path.isEmpty() ? "data.json" : path);
+        try {
+            for (int attempt = 0; attempt < 3; attempt++) {
+                HttpURLConnection g = (HttpURLConnection) new URL(api).openConnection();
+                g.setConnectTimeout(8000); g.setReadTimeout(8000);
+                g.setRequestProperty("Accept", "application/vnd.github+json");
+                g.setRequestProperty("Authorization", "Bearer " + token);
+                g.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+                if (g.getResponseCode() != 200) return;
+                JSONObject j = new JSONObject(readAll(g.getInputStream()));
+                String content = j.optString("content", "");
+                if (content.isEmpty() || !"base64".equals(j.optString("encoding"))) return;
+                String txt = new String(android.util.Base64.decode(content, android.util.Base64.DEFAULT), StandardCharsets.UTF_8).trim();
+                JSONArray ra = txt.startsWith("[") ? new JSONArray(txt) : new JSONObject(txt).optJSONArray("tasks");
+                if (ra == null) return;
+                List<JSONObject> list = new ArrayList<>();
+                long now = System.currentTimeMillis();
+                for (int n = 0; n < ra.length(); n++) {
+                    JSONObject o = ra.optJSONObject(n);
+                    if (o == null) continue;
+                    if (pend.contains(o.optString("id")) && o.optLong("updatedAt", 0) <= now) {
+                        for (JSONObject l : readLocal(c)) if (o.optString("id").equals(l.optString("id")) && l.optLong("updatedAt", 0) > o.optLong("updatedAt", 0)) o = l;
+                    }
+                    list.add(o);
+                }
+                Collections.sort(list, (a, b) -> {
+                    int d = a.optString("date").compareTo(b.optString("date"));
+                    if (d != 0) return d;
+                    d = Long.compare(a.optLong("start"), b.optLong("start"));
+                    return d != 0 ? d : a.optString("id").compareTo(b.optString("id"));
+                });
+                StringBuilder sb = new StringBuilder("{\"version\":1,\"app\":\"way-of-the-dragon\",\"tasks\":[\n");
+                for (int n = 0; n < list.size(); n++) { if (n > 0) sb.append(",\n"); sb.append(list.get(n).toString()); }
+                sb.append("\n]}\n");
+                JSONObject body = new JSONObject();
+                body.put("message", "sync từ android – hoàn thành từ thông báo");
+                body.put("content", android.util.Base64.encodeToString(sb.toString().getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP));
+                body.put("sha", j.optString("sha"));
+                HttpURLConnection pu = (HttpURLConnection) new URL(api).openConnection();
+                pu.setRequestMethod("PUT"); pu.setDoOutput(true);
+                pu.setConnectTimeout(8000); pu.setReadTimeout(10000);
+                pu.setRequestProperty("Accept", "application/vnd.github+json");
+                pu.setRequestProperty("Authorization", "Bearer " + token);
+                pu.setRequestProperty("Content-Type", "application/json");
+                pu.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+                try (java.io.OutputStream o = pu.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code = pu.getResponseCode();
+                if (code == 200 || code == 201) { sp.edit().remove("pending").apply(); return; }
+                if (code != 409 && code != 422) return;          // xung đột: tải lại rồi thử tiếp
+            }
+        } catch (Exception ignored) { }
     }
 
     private static String readAll(InputStream in) throws Exception {

@@ -447,7 +447,7 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
   <div class="dadd"><button class="btn dark" id="addBtn" type="button"><span aria-hidden="true">+</span> Thêm việc<small id="addSub"></small></button></div>
   <div class="drem" id="drem" hidden>
     <div class="dlabel" style="padding:0;width:100%">Nhắc việc</div>
-    <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 10 phút và đúng giờ: <b id="remState">Bật</b></button>
+    <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 10 phút, rồi giữ thông báo tới khi Hoàn thành: <b id="remState">Bật</b></button>
     <button class="btn link" id="remTest" type="button">Gửi thử</button>
     <div class="dsmsg" id="remMsg" role="status"></div>
     <div class="dsinfo" id="bgInfo" style="width:100%"></div>
@@ -1232,9 +1232,9 @@ function tick(){
   if(m!==lastMin){ lastMin=m; if(today()!==lastDay){ if(viewDate===lastDay) viewDate=today(); lastDay=today(); } render(); }
 }
 
-/* ===== Nhắc việc (chỉ bản Android): báo trước 10 phút, rồi từ giờ bắt đầu cứ 5 phút báo lại
-   cho tới khi việc được bấm hoàn thành hoặc chạm hạn chót (giờ kết thúc) ===== */
-const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=10, REM_EVERY=5;
+/* ===== Nhắc việc (chỉ bản Android): báo trước 10 phút, rồi từ giờ bắt đầu hiện một thông báo
+   KHÔNG gạt tắt được, có nút "Hoàn thành"; nó chỉ mất khi bấm nút đó hoặc chạm hạn chót (giờ kết thúc) ===== */
+const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=10;
 let remindOn = lsGet(LS_REM,true), remT=null;
 function buildReminders(){
   if(!remindOn) return [];
@@ -1249,7 +1249,8 @@ function buildReminders(){
     if(dl<=now) continue;                                     // đã quá hạn: thôi nhắc
     const e=t.end>=1440?"24:00":hm(t.end), lead=s-REM_LEAD*60000;
     if(lead>now) out.push({k:t.id+":p",at:lead,title:t.title,text:`Bắt đầu lúc ${hm(t.start)} · ${label(t)}`});
-    out.push({k:t.id+":s",at:s,every:REM_EVERY*60000,until:dl,title:t.title,text:`Đến giờ: ${hm(t.start)}–${e} · ${label(t)}`});
+    out.push({k:t.id+":s",at:s,ongoing:true,tid:t.id,until:dl,title:t.title,text:`Đến giờ: ${hm(t.start)}–${e} · ${label(t)}`});
+    out.push({k:t.id+":e",at:dl,cancel:t.id+":s"});             // hạn chót: gỡ thông báo giữ cố định
   }
   return out.sort((a,b)=>a.at-b.at).slice(0,300);
 }

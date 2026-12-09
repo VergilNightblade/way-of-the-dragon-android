@@ -260,6 +260,7 @@ public class MainActivity extends Activity {
         super.onResume();
         checkUpdate();
         BgSync.arm(getApplicationContext(), false);
+        io.execute(() -> { try { BgSync.flushPendingAsync(getApplicationContext()); } catch (Exception ignored) { } });
     }
 
     /** Chừa chỗ cho thanh trạng thái, thanh điều hướng và bàn phím (Android 15 vẽ tràn viền). */
