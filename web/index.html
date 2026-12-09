@@ -21,6 +21,21 @@ button,input,select,textarea{font:inherit;color:inherit}:focus-visible{outline:2
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>
+/* Bản APK: nếu đã tải được giao diện mới từ mạng thì dùng bản đó thay cho bản đóng gói (chạy trước mọi mã khác).
+   Thay cả cây DOM ngay tại đây; phần còn lại của bản cũ chỉ còn được đọc vào cây đã bị gỡ nên không chạy. */
+(function(){ try{
+  var A=window.AndroidApp; if(!A||!A.updateHtml||window.__wotdApplied) return;
+  var h=A.updateHtml(); if(!h||h.length<20000||h.indexOf("</html>")<0) return;
+  window.__wotdApplied=true;
+  var d=new DOMParser().parseFromString(h,"text/html");
+  document.replaceChild(document.importNode(d.documentElement,true),document.documentElement);
+  var ss=document.querySelectorAll("script");                      // script nhập từ DOMParser không tự chạy: dựng lại theo thứ tự
+  for(var k=0;k<ss.length;k++){ var o=ss[k], n=document.createElement("script");
+    for(var a=0;a<o.attributes.length;a++) n.setAttribute(o.attributes[a].name,o.attributes[a].value);
+    n.text=o.text; o.parentNode.replaceChild(n,o); }
+}catch(e){} })();
+</script>
+<script>
 /* Bản APK (Android) = giao diện điện thoại; bản web = giao diện laptop. Tự co giãn theo độ phân giải. */
 (function(){
   var de=document.documentElement, phone=!!window.AndroidApp;
@@ -236,7 +251,8 @@ html.desk .cal .ev{font-size:11px}
 .shtab tr[data-id]{touch-action:pan-y;transition:transform .22s ease,opacity .3s}
 .shtab tr.drag{transition:none;user-select:none;-webkit-user-select:none}
 .shtab .sk{position:relative}
-.shx{all:unset;position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:40px;height:26px;display:grid;place-items:center;background:color-mix(in oklab,var(--t300) 16%,var(--surface));color:var(--t300);border:1.5px solid var(--t300);border-radius:8px;font:600 15px/1 var(--f-body);cursor:pointer;box-sizing:border-box;transition:background .15s}
+.shx{all:unset;position:absolute;left:calc(50% + 44px);top:50%;transform:translateY(-50%);visibility:hidden;width:40px;height:26px;display:grid;place-items:center;background:color-mix(in oklab,var(--t300) 16%,var(--surface));color:var(--t300);border:1.5px solid var(--t300);border-radius:8px;font:600 15px/1 var(--f-body);cursor:pointer;box-sizing:border-box;transition:background .15s}
+.shtab tr.drag .shx,.shtab tr.sw-open .shx{visibility:visible}
 .shx:hover,.shx:active,.shx:focus-visible{background:var(--t300);color:var(--bg)}
 .shx[hidden]{display:none}
 .shtab{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -1009,7 +1025,7 @@ $("shopBody").addEventListener("change",e=>{
 });
 $("shopBody").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá */
-function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen=null; } }
+function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen.classList.remove("sw-open"); swOpen=null; } }
 $("shopBody").addEventListener("pointerdown",e=>{
   const tr=e.target.closest("tr[data-id]"); if(!tr||e.button>0) return;
   if(swOpen&&swOpen!==tr) swClose();
@@ -1022,7 +1038,7 @@ $("shopBody").addEventListener("pointermove",e=>{
   d.v=Math.max(-SW,Math.min(0,d.base+dx)); d.tr.style.transform=`translateX(${d.v}px)`;
 });
 const swEnd=e=>{ const d=swDrag; swDrag=null; if(!d||!d.on) return; d.tr.classList.remove("drag");
-  if(d.v<-SW/2){ d.tr.style.transform=`translateX(${-SW}px)`; swOpen=d.tr; } else { d.tr.style.transform=""; if(swOpen===d.tr) swOpen=null; }
+  if(d.v<-SW/2){ d.tr.style.transform=`translateX(${-SW}px)`; swOpen=d.tr; d.tr.classList.add("sw-open"); } else { d.tr.style.transform=""; d.tr.classList.remove("sw-open"); if(swOpen===d.tr) swOpen=null; }
   const stop=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; d.tr.addEventListener("click",stop,{capture:true,once:true}); setTimeout(()=>d.tr.removeEventListener("click",stop,true),0); };
 $("shopBody").addEventListener("pointerup",swEnd); $("shopBody").addEventListener("pointercancel",swEnd);
 document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)) swClose(); },true);
@@ -1191,8 +1207,14 @@ function renderTok(now){
   $("tokLine").textContent=`Token hết hạn ${ds} · còn ${dd} ngày ${pad(hh)}:${pad(mm)}:${pad(ss)}`;
 }
 
+/* APK vừa tải xong bản giao diện mới: tải lại trang khi không đang mở cửa sổ hay gõ dở */
+let updPending=false;
+window.__wotdUpdate=()=>{ updPending=true; tryUpd(); };
+function tryUpd(){ if(!updPending) return; const ae=document.activeElement;
+  if(document.querySelector(".modal:not([hidden]),dialog[open]")||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;
+  updPending=false; location.reload(); }
 function tick(){
-  const d=new Date(); renderTok(d);
+  const d=new Date(); renderTok(d); if(updPending) tryUpd();
   $("clk").textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   $("clkDate").textContent=d.toLocaleDateString("vi-VN",{weekday:"long",day:"numeric",month:"numeric",year:"numeric"});
   const m=d.getHours()*60+d.getMinutes();

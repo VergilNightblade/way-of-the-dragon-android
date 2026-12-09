@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private long lastUpdateCheck = 0;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -116,6 +117,24 @@ public class MainActivity extends Activity {
 
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(START_URL);
+    }
+
+    /** Kiểm tra bản giao diện mới trên mạng (nền); có bản mới thì báo cho trang tự tải lại khi rảnh. */
+    private void checkUpdate() {
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateCheck < 10 * 60 * 1000L) return;
+        lastUpdateCheck = now;
+        io.execute(() -> {
+            if (Updater.check(getApplicationContext())) {
+                ui.post(() -> { if (web != null) web.evaluateJavascript("window.__wotdUpdate&&window.__wotdUpdate()", null); });
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        checkUpdate();
     }
 
     /** Chừa chỗ cho thanh trạng thái, thanh điều hướng và bàn phím (Android 15 vẽ tràn viền). */
@@ -205,6 +224,12 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        /** Bản giao diện đã tải từ mạng (index.html), "" nếu chưa có. */
+        @JavascriptInterface
+        public String updateHtml() {
+            return Updater.stored(getApplicationContext());
         }
 
         @JavascriptInterface

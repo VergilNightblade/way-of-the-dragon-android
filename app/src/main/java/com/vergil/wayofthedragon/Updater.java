@@ -1,0 +1,99 @@
+package com.vergil.wayofthedragon;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+/**
+ * Tự cập nhật giao diện: tải index.html mới nhất từ GitHub Pages của chính repo này,
+ * lưu vào bộ nhớ app. Trang trong APK sẽ dùng bản này (xem đoạn khởi động đầu index.html).
+ * Chỉ nhận https, đúng miền github.io; bản tải về phải đủ lớn và đúng dấu hiệu của app.
+ * Không cần cài lại APK khi chỉ đổi giao diện; thay đổi phần Java/quyền vẫn cần APK mới.
+ */
+final class Updater {
+    static final String URL = "https://vergilnightblade.github.io/way-of-the-dragon-android/index.html";
+
+    private Updater() { }
+
+    private static File file(Context c) { return new File(new File(c.getFilesDir(), "update"), "index.html"); }
+
+    private static long apkVersion(Context c) {
+        try {
+            PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return android.os.Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode;
+        } catch (Exception e) { return -1; }
+    }
+
+    private static SharedPreferences prefs(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("update", Context.MODE_PRIVATE);
+        long v = apkVersion(c);
+        if (sp.getLong("apk", -2) != v) {               // APK mới được cài: bỏ bản cập nhật cũ, dùng bản đóng gói
+            file(c).delete();
+            sp.edit().clear().putLong("apk", v).apply();
+        }
+        return sp;
+    }
+
+    /** Nội dung bản cập nhật đã tải, hoặc "" nếu chưa có. */
+    static String stored(Context c) {
+        try {
+            prefs(c);
+            File f = file(c);
+            if (!f.exists()) return "";
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            try (InputStream in = new FileInputStream(f)) {
+                byte[] buf = new byte[16384]; int n;
+                while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+            }
+            return b.toString("UTF-8");
+        } catch (Exception e) { return ""; }
+    }
+
+    /** Tải bản mới nhất; trả về true nếu có bản KHÁC bản đang lưu. Gọi trong luồng nền. */
+    static boolean check(Context c) {
+        HttpURLConnection h = null;
+        try {
+            SharedPreferences sp = prefs(c);
+            h = (HttpURLConnection) new URL(URL + "?t=" + System.currentTimeMillis()).openConnection();
+            h.setUseCaches(false);
+            h.setConnectTimeout(12000);
+            h.setReadTimeout(20000);
+            h.setRequestProperty("Cache-Control", "no-cache");
+            if (h.getResponseCode() != 200) return false;
+            String host = h.getURL().getHost();
+            if (!"https".equals(h.getURL().getProtocol()) || !host.endsWith(".github.io")) return false;
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) {
+                byte[] buf = new byte[16384]; int n;
+                while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); if (b.size() > 4_000_000) return false; }
+            }
+            byte[] body = b.toByteArray();
+            String text = new String(body, StandardCharsets.UTF_8);
+            if (body.length < 20000 || !text.contains("</html>") || !text.contains("Way of the Dragon")) return false;
+            StringBuilder sha = new StringBuilder();
+            for (byte x : MessageDigest.getInstance("SHA-256").digest(body)) sha.append(String.format("%02x", x));
+            if (sha.toString().equals(sp.getString("sha", "")) && file(c).exists()) return false;
+            File f = file(c);
+            f.getParentFile().mkdirs();
+            File tmp = new File(f.getParentFile(), "index.html.tmp");
+            try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(body); o.getFD().sync(); }
+            if (!tmp.renameTo(f)) return false;
+            sp.edit().putString("sha", sha.toString()).apply();
+            return true;
+        } catch (Exception e) {
+            return false;                                  // mất mạng hoặc lỗi: giữ nguyên bản đang dùng
+        } finally {
+            if (h != null) h.disconnect();
+        }
+    }
+}
