@@ -170,7 +170,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .wknav{display:flex;align-items:center;gap:4px}
 .wkb{border:0;background:none;color:var(--accent);font-size:20px;line-height:1;width:32px;height:32px;border-radius:8px;cursor:pointer}
 .wkb:hover{background:var(--surface)}
-#wkToday{align-self:flex-start;font-size:13px;color:var(--accent);padding:0}
+#wkToday{font-size:13px;color:var(--accent);padding:0 4px;margin-left:auto;white-space:nowrap}
 #wkToday[hidden]{display:none}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .day{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 2px;text-align:center;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-width:0;color:var(--ink)}
@@ -210,8 +210,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 html.desk .cal .ev{font-size:11px}
 </style>
 <section class="sec" aria-labelledby="wkT">
-  <div class="sechead"><div class="wknav"><button class="wkb" id="wkPrev" type="button" aria-label="Tuần trước">‹</button><h2 id="wkT">Tuần này</h2><button class="wkb" id="wkNext" type="button" aria-label="Tuần sau">›</button></div><span id="wkSub"></span></div>
-  <button class="btn link" id="wkToday" type="button" hidden>‹ Về hôm nay</button>
+  <div class="sechead"><div class="wknav"><button class="wkb" id="wkPrev" type="button" aria-label="Tuần trước">‹</button><h2 id="wkT">Tuần này</h2><button class="wkb" id="wkNext" type="button" aria-label="Tuần sau">›</button></div><span id="wkSub"></span><button class="btn link" id="wkToday" type="button" hidden>Về hôm nay</button></div>
   <div class="week" id="week"></div>
   <div class="wtw"><div class="cal" id="wcal" role="grid" aria-label="Lịch tuần"></div>
     <div class="calleg" id="calLeg"></div></div>
