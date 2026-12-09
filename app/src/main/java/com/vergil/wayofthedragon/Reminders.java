@@ -88,7 +88,7 @@ final class Reminders {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(c, CHANNEL)
                 : new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
-        b.setSmallIcon(R.drawable.ic_stat_bell)
+        b.setSmallIcon(R.drawable.ic_stat_logo)
                 .setColor(0xFF004D40)
                 .setContentTitle(title == null || title.isEmpty() ? "Way of the Dragon" : title)
                 .setContentText(text)
