@@ -1,0 +1,224 @@
+package com.vergil.wayofthedragon;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Đồng bộ ngầm: cứ ~30 phút (kể cả khi app đóng) tải dữ liệu từ repo GitHub, gộp với dữ liệu trên máy
+ * (bản nào updatedAt mới hơn thì thắng, giống trang app), rồi đặt lại báo thức nhắc việc.
+ * Nhờ vậy việc thêm/sửa/hoàn thành ở máy khác vẫn kịp nhắc trên điện thoại mà không cần mở app.
+ */
+final class BgSync {
+    private static final String PREFS = "bgsync";
+    private static final long EVERY = 30 * 60_000L, HORIZON = 45L * 864_00000L, REM_LEAD = 10 * 60_000L, REM_EVERY = 5 * 60_000L;
+
+    private BgSync() { }
+
+    /** Trang app gửi cấu hình kết nối (rỗng = tắt). Token chỉ nằm trong bộ nhớ riêng của app. */
+    static void configure(Context c, String repo, String path, String token) {
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        sp.edit().putString("repo", repo == null ? "" : repo).putString("path", path == null ? "" : path)
+                .putString("token", token == null ? "" : token).apply();
+        if (repo == null || repo.isEmpty() || token == null || token.isEmpty()) cancel(c); else arm(c, false);
+    }
+
+    private static boolean enabled(Context c) {
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return !sp.getString("repo", "").isEmpty() && !sp.getString("token", "").isEmpty();
+    }
+
+    private static PendingIntent pi(Context c, int flags) {
+        Intent i = new Intent(c, SyncReceiver.class).setData(Uri.parse("wotd://bgsync"));
+        return PendingIntent.getBroadcast(c, 0, i, flags | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void cancel(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent p = pi(c, PendingIntent.FLAG_NO_CREATE);
+        if (p != null) { am.cancel(p); p.cancel(); }
+    }
+
+    /** Hẹn lần đồng bộ kế tiếp. force=true: đặt lại dù đã có hẹn. */
+    static void arm(Context c, boolean force) {
+        if (!enabled(c)) return;
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (!force && pi(c, PendingIntent.FLAG_NO_CREATE) != null) return;
+        PendingIntent p = pi(c, PendingIntent.FLAG_UPDATE_CURRENT);
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + EVERY, p);
+    }
+
+    /** Chạy một lần đồng bộ (gọi trong luồng nền). */
+    static void run(Context c) {
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String repo = sp.getString("repo", ""), path = sp.getString("path", ""), token = sp.getString("token", "");
+        if (repo.isEmpty() || token.isEmpty()) return;
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/" + repo + "/contents/"
+                    + (path.isEmpty() ? "data.json" : path)).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(8000);
+            h.setRequestProperty("Accept", "application/vnd.github.raw+json");
+            h.setRequestProperty("Authorization", "Bearer " + token);
+            h.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+            if (h.getResponseCode() != 200) return;
+            String txt = readAll(h.getInputStream());
+            JSONArray remote;
+            String t = txt.trim();
+            remote = t.startsWith("[") ? new JSONArray(t) : new JSONObject(t).optJSONArray("tasks");
+            if (remote == null) return;
+
+            Map<String, JSONObject> byId = new HashMap<>();
+            File local = new File(c.getFilesDir(), "tasks.json");
+            if (local.exists()) {
+                JSONArray la = new JSONArray(readAll(new FileInputStream(local)));
+                for (int n = 0; n < la.length(); n++) { JSONObject o = la.optJSONObject(n); if (o != null) byId.put(o.optString("id"), o); }
+            }
+            for (int n = 0; n < remote.length(); n++) {
+                JSONObject o = remote.optJSONObject(n);
+                if (o == null) continue;
+                JSONObject cur = byId.get(o.optString("id"));
+                if (cur == null || o.optLong("updatedAt", 0) > cur.optLong("updatedAt", 0)) byId.put(o.optString("id"), o);
+            }
+            Reminders.apply(c, build(new ArrayList<>(byId.values())).toString());
+        } catch (Exception ignored) {
+        } finally {
+            arm(c, true);
+        }
+    }
+
+    // ---- bản chuyển sang Java của buildReminders() trong trang app ----
+
+    private static long at(String date, long minutes) {
+        try {
+            Calendar cal = Calendar.getInstance();
+            cal.clear();
+            cal.set(Integer.parseInt(date.substring(0, 4)), Integer.parseInt(date.substring(5, 7)) - 1,
+                    Integer.parseInt(date.substring(8, 10)), 0, (int) minutes);
+            return cal.getTimeInMillis();
+        } catch (Exception e) { return 0; }
+    }
+
+    private static String hm(long m) { return String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60); }
+
+    private static String addDay(String date, int d) {
+        Calendar cal = Calendar.getInstance();
+        cal.clear();
+        cal.set(Integer.parseInt(date.substring(0, 4)), Integer.parseInt(date.substring(5, 7)) - 1, Integer.parseInt(date.substring(8, 10)));
+        cal.add(Calendar.DAY_OF_MONTH, d);
+        return String.format(java.util.Locale.US, "%04d-%02d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
+    }
+
+    private static final String[][] CATS = {{"work", "Việc Công ty"}, {"study", "Việc Học"}, {"personal", "Việc Cá nhân"}};
+
+    private static String catLabel(String cat) {
+        for (String[] c : CATS) if (c[0].equals(cat)) return c[1];
+        return "";
+    }
+
+    private static boolean live(JSONObject t) {
+        if (t.optBoolean("deleted", false)) return false;
+        Object shop = t.opt("shop");
+        if (shop instanceof Boolean) return !((Boolean) shop);
+        if (shop instanceof Number) return ((Number) shop).intValue() == 0;
+        return shop == null || shop == JSONObject.NULL;
+    }
+
+    /** Chuỗi các đoạn của một việc nhiều ngày (cùng grp, hoặc nối 24:00 → 00:00 cùng tên + hạng mục). */
+    private static List<JSONObject> chain(JSONObject t, List<JSONObject> all) {
+        List<JSONObject> out = new ArrayList<>();
+        String grp = t.optString("grp", "");
+        if (!grp.isEmpty()) {
+            for (JSONObject x : all) if (live(x) && grp.equals(x.optString("grp", ""))) out.add(x);
+            Collections.sort(out, (a, b) -> {
+                int d = a.optString("date").compareTo(b.optString("date"));
+                return d != 0 ? d : Long.compare(a.optLong("start"), b.optLong("start"));
+            });
+            return out;
+        }
+        out.add(t);
+        JSONObject c = t;
+        while (c.optLong("start") == 0) {
+            JSONObject p = same(c, addDay(c.optString("date"), -1), all);
+            if (p == null || p.optLong("end") < 1440 || out.contains(p)) break;
+            out.add(0, p); c = p;
+        }
+        c = t;
+        while (c.optLong("end") >= 1440) {
+            JSONObject n = same(c, addDay(c.optString("date"), 1), all);
+            if (n == null || n.optLong("start") != 0 || out.contains(n)) break;
+            out.add(n); c = n;
+        }
+        return out;
+    }
+
+    private static JSONObject same(JSONObject x, String date, List<JSONObject> all) {
+        for (JSONObject y : all) {
+            if (y != x && live(y) && y.optString("grp", "").isEmpty() && date.equals(y.optString("date"))
+                    && x.optString("title").equals(y.optString("title")) && x.optString("cat").equals(y.optString("cat"))) return y;
+        }
+        return null;
+    }
+
+    static JSONArray build(List<JSONObject> all) throws Exception {
+        long now = System.currentTimeMillis(), horizon = now + HORIZON;
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject t : all) {
+            if (!live(t)) continue;
+            String st = t.optString("status", "todo");
+            if (!st.equals("todo") && !st.equals("doing")) continue;
+            String date = t.optString("date", "");
+            if (date.length() < 10) continue;
+            long start = t.optLong("start"), end = t.optLong("end");
+            long s = at(date, start);
+            if (s == 0 || s > horizon) continue;
+            List<JSONObject> ch = chain(t, all);
+            if (start == 0 && !ch.isEmpty() && ch.get(0) != t) continue;   // đoạn nối tiếp: không nhắc lại
+            JSONObject last = ch.isEmpty() ? t : ch.get(ch.size() - 1);
+            long dl = at(last.optString("date"), last.optLong("end"));
+            if (dl <= now) continue;
+            String title = t.optString("title", ""), lbl = catLabel(t.optString("cat"));
+            long lead = s - REM_LEAD;
+            if (lead > now) out.add(rem(t.optString("id") + ":p", lead, title, "Bắt đầu lúc " + hm(start) + " · " + lbl, 0, 0));
+            out.add(rem(t.optString("id") + ":s", s, title, "Đến giờ: " + hm(start) + "–" + (end >= 1440 ? "24:00" : hm(end)) + " · " + lbl, REM_EVERY, dl));
+        }
+        Collections.sort(out, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
+        JSONArray arr = new JSONArray();
+        for (int n = 0; n < out.size() && n < 300; n++) arr.put(out.get(n));
+        return arr;
+    }
+
+    private static JSONObject rem(String k, long at, String title, String text, long every, long until) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("k", k); o.put("at", at); o.put("title", title); o.put("text", text);
+        if (every > 0) { o.put("every", every); o.put("until", until); }
+        return o;
+    }
+
+    private static String readAll(InputStream in) throws Exception {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384]; int n;
+        try (InputStream i = in) { while ((n = i.read(buf)) > 0) b.write(buf, 0, n); }
+        return b.toString(StandardCharsets.UTF_8.name());
+    }
+}

@@ -259,6 +259,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         checkUpdate();
+        BgSync.arm(getApplicationContext(), false);
     }
 
     /** Chừa chỗ cho thanh trạng thái, thanh điều hướng và bàn phím (Android 15 vẽ tràn viền). */
@@ -370,6 +371,55 @@ public class MainActivity extends Activity {
             if (json == null) return;
             io.execute(() -> {
                 try { Reminders.apply(getApplicationContext(), json); } catch (Exception ignored) { }
+            });
+        }
+
+        /** Trang app gửi cấu hình GitHub để đồng bộ ngầm (rỗng = tắt). */
+        @JavascriptInterface
+        public void setSyncConfig(final String repo, final String path, final String token) {
+            io.execute(() -> {
+                try { BgSync.configure(getApplicationContext(), repo, path, token); } catch (Exception ignored) { }
+            });
+        }
+
+        /** JSON {notif, exact, battery}: true khi mỗi điều kiện chạy ngầm đã đạt. */
+        @JavascriptInterface
+        public String bgStatus() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("notif", "granted".equals(notifStatus()));
+                android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+                o.put("exact", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms());
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                o.put("battery", pm.isIgnoringBatteryOptimizations(getPackageName()));
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        /** Mở màn hình cho phép chạy ngầm: báo thức chính xác trước, rồi miễn tối ưu pin. */
+        @JavascriptInterface
+        public void requestBackground() {
+            ui.post(() -> {
+                try {
+                    android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+                    if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + getPackageName())));
+                        return;
+                    }
+                    android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                    if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:" + getPackageName())));
+                        return;
+                    }
+                    startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
+                }
             });
         }
 

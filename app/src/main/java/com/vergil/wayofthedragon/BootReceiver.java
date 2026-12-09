@@ -10,5 +10,6 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String json = context.getSharedPreferences("reminders", Context.MODE_PRIVATE).getString("list", "[]");
         Reminders.schedule(context, json);
+        BgSync.arm(context, true);
     }
 }

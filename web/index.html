@@ -450,6 +450,8 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
     <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 10 phút và đúng giờ: <b id="remState">Bật</b></button>
     <button class="btn link" id="remTest" type="button">Gửi thử</button>
     <div class="dsmsg" id="remMsg" role="status"></div>
+    <div class="dsinfo" id="bgInfo" style="width:100%"></div>
+    <button class="btn" id="bgBtn" type="button" hidden>Cho phép chạy ngầm</button>
   </div>
   <div class="dstore">
     <div class="dlabel" style="padding:0">Đồng bộ cloud</div>
@@ -1236,7 +1238,7 @@ const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_RE
 let remindOn = lsGet(LS_REM,true), remT=null;
 function buildReminders(){
   if(!remindOn) return [];
-  const now=Date.now(), horizon=now+14*864e5, out=[];
+  const now=Date.now(), horizon=now+45*864e5, out=[];
   const at=(d,m)=>{ const x=pdate(d); return new Date(x.getFullYear(),x.getMonth(),x.getDate(),0,m).getTime(); };
   const label=t=>CATS[t.cat]?CATS[t.cat].label:"";
   for(const t of tasks.values()){
@@ -1249,20 +1251,30 @@ function buildReminders(){
     if(lead>now) out.push({k:t.id+":p",at:lead,title:t.title,text:`Bắt đầu lúc ${hm(t.start)} · ${label(t)}`});
     out.push({k:t.id+":s",at:s,every:REM_EVERY*60000,until:dl,title:t.title,text:`Đến giờ: ${hm(t.start)}–${e} · ${label(t)}`});
   }
-  return out.sort((a,b)=>a.at-b.at).slice(0,120);
+  return out.sort((a,b)=>a.at-b.at).slice(0,300);
 }
 function syncReminders(){
   if(!REMIND) return; clearTimeout(remT);
-  remT=setTimeout(()=>{ try{ NATIVE.scheduleReminders(JSON.stringify(buildReminders())); }catch(e){} },500);
+  remT=setTimeout(()=>{ try{ NATIVE.scheduleReminders(JSON.stringify(buildReminders())); }catch(e){}
+    try{ if(typeof NATIVE.setSyncConfig==="function") NATIVE.setSyncConfig(remindOn&&cloudOn()?gh.repo:"", (gh&&gh.path)||GH_DEF.path, remindOn&&cloudOn()?gh.token:""); }catch(e){}   // đồng bộ ngầm cần repo + mã (chỉ lưu trong bộ nhớ riêng của app)
+    renderBg(); },500);
+}
+function renderBg(){
+  const i=$("bgInfo"), b=$("bgBtn"); if(!i||!b||typeof NATIVE.bgStatus!=="function") return;
+  let st={}; try{ st=JSON.parse(NATIVE.bgStatus()); }catch(e){}
+  const miss=[]; if(st.notif===false) miss.push("thông báo"); if(st.exact===false) miss.push("báo thức chính xác"); if(st.battery===false) miss.push("không tối ưu pin");
+  i.textContent = !remindOn ? "" : miss.length ? "Chạy ngầm chưa đủ quyền: "+miss.join(", ")+". Hãy bấm nút bên dưới và chọn Cho phép / Không hạn chế." : "Chạy ngầm: đã bật – nhắc việc vẫn hiện khi app đóng, kể cả việc mới thêm từ máy khác (kiểm tra mỗi ~30 phút).";
+  b.hidden = !remindOn || !miss.length;
 }
 function askNotif(){ try{ if(NATIVE.notifStatus()==="denied") NATIVE.requestNotifPermission(); }catch(e){} }
 if(REMIND){
   const renderRem=()=>{ $("remTog").setAttribute("aria-checked",String(remindOn)); $("remState").textContent=remindOn?"Bật":"Tắt"; };
   $("drem").hidden=false; renderRem();
   $("remTog").addEventListener("click",()=>{ remindOn=!remindOn; lsSet(LS_REM,remindOn); renderRem(); $("remMsg").textContent=remindOn?"Đã bật nhắc việc.":"Đã tắt nhắc việc."; if(remindOn) askNotif(); syncReminders(); });
+  $("bgBtn").addEventListener("click",()=>{ try{ NATIVE.requestBackground(); }catch(e){} });
   $("remTest").addEventListener("click",()=>{ let r="denied"; try{ r=NATIVE.testNotification(); }catch(e){}
     $("remMsg").textContent = r==="ok" ? "Đã gửi thông báo thử." : "Chưa được phép hiện thông báo. Vào Cài đặt › Ứng dụng › Way of the Dragon › Thông báo để bật."; if(r!=="ok") askNotif(); });
-  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") syncReminders(); });
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ syncReminders(); renderBg(); } });
   setTimeout(()=>{ if(remindOn) askNotif(); syncReminders(); },1500);
 }
 
