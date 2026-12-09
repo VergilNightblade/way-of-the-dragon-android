@@ -285,6 +285,8 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .shtab .add td{border-bottom:0}
 .shtab .plus{all:unset;cursor:pointer;width:26px;height:26px;border-radius:8px;border:1.5px dashed var(--t300);color:var(--t300);display:inline-grid;place-items:center;font-size:18px;line-height:1}
 .shtab .plus:hover,.shtab .plus:focus-visible{background:color-mix(in oklab,var(--t300) 18%,transparent)}
+.lgplus{all:unset;box-sizing:border-box;cursor:pointer;color:var(--accent);font:500 26px/1 var(--f-body);padding:0 8px;margin:-5px 0;display:inline-flex;align-items:center}
+.lgplus:hover,.lgplus:focus-visible{color:var(--t100)}
 .lgstatic{cursor:default}.lgstatic:hover{color:var(--ink)}
 .lghead span{margin-left:auto;font:500 12px var(--f-mono);color:var(--muted)}
 .lgroup > .list{border-left:3px solid var(--cat)}
@@ -864,7 +866,7 @@ function renderList(){
     ul.classList.add("grouped"); let h="";
     for(const [k,name] of Object.entries(SUBS)){
       const arr=list.filter(t=>subOf(t)===k), done=arr.filter(t=>t.status==="done").length;
-      h+=`<li class="lgroup" style="--cat:var(${CATS.personal.v})"><div class="lghead"><i aria-hidden="true"></i><div class="lgname lgstatic">${name}</div><span>${arr.length?`${done}/${arr.length} xong`:"0 việc"}</span></div>
+      h+=`<li class="lgroup" style="--cat:var(${CATS.personal.v})"><div class="lghead"><i aria-hidden="true"></i><div class="lgname lgstatic">${name}</div><button type="button" class="lgplus" data-addsub="${k}" aria-label="Thêm việc vào ${name}" title="Thêm việc">+</button><span>${arr.length?`${done}/${arr.length} xong`:"0 việc"}</span></div>
         <ul class="list" aria-label="${name}">${arr.length?rows(arr,false):`<li class="lgempty">Chưa có việc trong nhóm này.</li>`}</ul></li>`;
     }
     ul.innerHTML=h; return;
@@ -1075,7 +1077,7 @@ function setView(ro){
 }
 function openDlg(t,view){
   if(!ready) return;
-  editing = t && t.id ? {...t} : {id:uid(),date:t.date||viewDate,title:"",start:t.start,end:t.end,cat:filter||"work",status:"todo",note:""};
+  editing = t && t.id ? {...t} : {id:uid(),date:t.date||viewDate,title:"",start:t.start,end:t.end,cat:filter||"work",status:"todo",note:"",...(t.sub?{sub:t.sub}:{})};
   const isNew=!tasks.has(editing.id);
   $("dlgTitle").textContent=isNew?"Thêm việc":"Sửa việc";
   $("fTitle").value=editing.title; $("fStart").value=hm(editing.start); $("fEnd").value=editing.end>=1440?"23:59":hm(editing.end);
@@ -1161,6 +1163,7 @@ document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(!$("mod
 
 /* tương tác */
 $("list").addEventListener("click",e=>{
+  const ap=e.target.closest("[data-addsub]"); if(ap){ const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60),sub:ap.dataset.addsub}); return; }
   const gc=e.target.closest("[data-gocat]"); if(gc){ go(gc.dataset.gocat); return; }
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".row"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t,!filter); }
