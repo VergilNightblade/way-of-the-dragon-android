@@ -251,6 +251,7 @@ html.desk .shtab .c1{width:64px}html.desk .shtab .c3{width:150px}html.desk .shta
 .shtab input:focus,.shtab textarea:focus{outline:none;border-color:var(--t300);background:var(--bg)}
 .shtab input[type=date]{font-size:12px;padding:6px 2px;color:var(--muted);min-width:0}
 .shtab input[type=date]:valid{color:var(--ink)}
+.shtab input[type=date].late{color:var(--bad)}
 .shtab input[type=date]::-webkit-calendar-picker-indicator{opacity:.55;margin:0 0 0 2px;padding:0;width:14px}
 html.phone .shtab input[type=date]::-webkit-calendar-picker-indicator{display:none}
 html.phone .shtab input.pr{font-size:12.5px}
@@ -720,6 +721,11 @@ function initCloud(){
 }
 
 function saveTask(t){ if(!ready) return false; t.updatedAt=Date.now(); store.save(clean(t)); render(); return true; }
+/* ưu tiên theo ngày: càng gần hôm nay càng đứng trên (hôm nay → ngày mai/hôm qua → …); cùng khoảng cách thì ngày sắp tới trước, rồi theo giờ */
+const dayGap=(d,e)=>{ const td=today(), last=e&&e>d?e:d; if(d<=td&&td<=last) return 0; return Math.abs(Math.round(((d>td?pdate(d):pdate(last))-pdate(td))/864e5)); };
+const prioCmp=(a,b)=>{ const ga=a.date?dayGap(a.date,a.endDate):1e9, gb=b.date?dayGap(b.date,b.endDate):1e9;
+  if(ga!==gb) return ga-gb; const fa=a.date>=today()?0:1, fb=b.date>=today()?0:1; if(fa!==fb) return fa-fb;
+  return (a.date||"").localeCompare(b.date||"")||(a.start||0)-(b.start||0)||(a.ord||0)-(b.ord||0); };
 const dayTasks = d => [...tasks.values()].filter(t=>!t.deleted && !t.shop && t.date===d).sort((a,b)=>a.start-b.start||a.end-b.end);
 function isLate(t){
   if (t.status==="done"||t.status==="skip") return false;
@@ -763,7 +769,7 @@ function mergedTasks(){
     const st=ch.every(x=>x.status==="done")?"done":ch.every(x=>x.status==="skip")?"skip":ch.some(x=>x.status==="doing"||x.status==="done")?"doing":"todo";
     out.push({...f,status:st,end:l.end,endDate:l.date,chain:ch.map(x=>x.id),mins:act.reduce((a,x)=>a+x.end-x.start,0),doneMins:act.filter(x=>x.status==="done").reduce((a,x)=>a+x.end-x.start,0)});
   }
-  return out;
+  return out.sort(prioCmp);
 }
 function groups(){
   const all=mergedTasks();
@@ -955,7 +961,7 @@ function renderPage(){
 }
 /* ===== Bảng Mua sắm Cá nhân (không nằm trong danh sách việc) ===== */
 const SW=64; let swOpen=null, swDrag=null;
-const shopItems=()=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.deleted); return [...a.filter(t=>t.status!=="done").sort((x,y)=>x.ord-y.ord),...a.filter(t=>t.status==="done").sort((x,y)=>x.ord-y.ord)]; };
+const shopItems=()=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.deleted); return [...a.filter(t=>t.status!=="done").sort(prioCmp),...a.filter(t=>t.status==="done").sort(prioCmp)]; };
 const fmtPrice=n=>n>0?Math.round(n).toLocaleString("en-US"):"";
 function shopCount(){ const a=shopItems(), d=a.filter(t=>t.status==="done").length; $("shopCnt").textContent=a.length?`${d}/${a.length} xong`:"0 món"; }
 function renderShop(force){
@@ -966,7 +972,7 @@ function renderShop(force){
   $("shopBody").innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${t.status==="done"?"done":""}">
     <td><span class="n">${i+1}</span></td>
     <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Tên hàng hóa" placeholder="Tên hàng">${esc(t.title)}</textarea></td>
-    <td><input type="date" data-f="date" value="${esc(t.date||"")}" aria-label="Ngày dự kiến"></td>
+    <td><input type="date" data-f="date" class="${t.date&&t.date<today()&&t.status!=="done"?"late":""}" value="${esc(t.date||"")}" aria-label="Ngày dự kiến"></td>
     <td><input class="pr" type="text" inputmode="numeric" autocomplete="off" data-f="price" value="${fmtPrice(t.price)}" placeholder="0" aria-label="Giá dự kiến (VNĐ)"></td>
     <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành">${t.status==="done"?"✓":""}</button></div></td></tr>`).join("")
     +`<tr class="add"><td><button class="plus" type="button" id="shopAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="4"></td></tr>`;
