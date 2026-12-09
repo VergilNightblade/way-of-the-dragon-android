@@ -293,7 +293,6 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .lgstatic{cursor:default}.lgstatic:hover{color:var(--ink)}
 .lghead span{margin-left:auto;font:500 12px var(--f-mono);color:var(--muted)}
 .lgroup > .list{border-left:3px solid var(--cat)}
-.lgroup > .list > .nowsep:first-child{border-top:0}
 .lgempty{padding:14px;color:var(--muted);font-size:13px}
 .row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer;min-height:60px}
 .row:first-child{border-top:0}
@@ -306,12 +305,12 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .row .st.late{color:var(--bad);font-weight:600}.row .st.cur{color:var(--accent);font-weight:600}
 .row.done .ti{color:var(--muted);text-decoration:line-through}
 .row.skip{opacity:.5}
-.row.cur{background:color-mix(in oklab,var(--t300) 14%,transparent)}
+.row.cur{background:color-mix(in oklab,var(--t300) 14%,transparent);position:relative}
+/* việc đang diễn ra: cả ô tối dần từ phải sang trái theo phần thời gian đã trôi qua (--fd = % đã trôi) */
+.row.cur::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(to left,rgba(0,0,0,.6) 0,rgba(0,0,0,.6) calc(var(--fd,0)*.55%),rgba(0,0,0,0) calc(var(--fd,0)*1%))}
 .ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--t300);background:none;padding:0;cursor:pointer;display:grid;place-items:center;font-size:14px;line-height:1}
 .row.done .ck{background:var(--good);border-color:var(--good);color:#fff}
-.nowsep{display:flex;align-items:center;gap:10px;padding:6px 14px;font:500 12px var(--f-mono);color:var(--accent);border-top:1px solid var(--line)}
-.nowsep::after{content:"";flex:1;height:2px;border-radius:2px;background:var(--accent)}
-.nowsep:first-child{border-top:0}
 .empty{padding:24px 16px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
 </style>
 <style>
@@ -844,7 +843,7 @@ function renderList(){
     $("list").innerHTML=`<li class="empty">Chưa có việc nào trong ngày này.</li>`;
     return;
   }
-  const sep = () => `<li class="nowsep" aria-label="Thời điểm hiện tại">${hm(nm)} bây giờ</li>`;
+  const sep = () => "";                                  // bỏ dòng "giờ bây giờ" + thanh ngang
   const rows = (arr, showCat) => {
     let h="", sepDone=!isToday;
     for(const t of arr){
@@ -853,7 +852,7 @@ function renderList(){
       const st = cur?`<span class="st cur">còn ${dur(t.end-nm)}</span>` : late?`<span class="st late">Trễ</span>` :
         `<span class="st">${t.status==="todo"?dur(t.end-t.start):STATUS[t.status]}</span>`;
       const sub = showCat ? `<small><i></i>${CATS[t.cat].label}${t.note?" · "+esc(t.note):""}</small>` : (t.note?`<small>${esc(t.note)}</small>`:"");
-      h+=`<li class="row ${t.status}${cur?" cur":""}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})">
+      h+=`<li class="row ${t.status}${cur?" cur":""}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})${cur?`;--fd:${Math.max(0,Math.min(100,Math.round((nm-t.start)*1000/Math.max(1,t.end-t.start))/10))}`:""}">
         ${filter?`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`:`<span class="ck ro" aria-hidden="true">${t.status==="done"?"✓":""}</span>`}
         <span class="tm">${hm(t.start)}–${hm(t.end)}</span>
         <span class="ti">${esc(t.title)}${sub}</span>${st}</li>`;
