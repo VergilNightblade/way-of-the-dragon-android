@@ -140,6 +140,15 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 </header>
 
 <style>
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;padding:16px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px;align-items:center;margin-top:4px}
+.now .lbl{font-size:12px;color:var(--accent);font-weight:600}
+.now .nm{font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.now .rt{text-align:right;font-size:13px;color:var(--muted)}
+.now .rt b{display:block;font:500 18px var(--f-mono);color:var(--ink)}
+.now .bar{grid-column:1/-1;height:6px;background:var(--line);border-radius:4px;overflow:hidden}
+.now .bar i{display:block;height:100%;background:var(--accent)}
+.now .nx{grid-column:1/-1;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.now[hidden]{display:none}
 </style>
 <style>
 .phead{display:flex;flex-direction:column;gap:6px;padding:18px 16px;margin-top:4px;border-radius:16px;background:color-mix(in oklab,var(--cat) 22%,var(--surface));border:1px solid color-mix(in oklab,var(--cat) 45%,transparent);border-left:4px solid var(--cat);color:var(--ink)}
@@ -153,6 +162,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
   <h1 id="pageTitle"></h1>
   <p id="pageSub"></p>
 </section>
+<section aria-label="Việc đang diễn ra" id="now" class="now" hidden></section>
 <button class="mbtn" id="menuBtn" type="button" aria-label="Mở menu hạng mục" aria-controls="drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <footer class="tokf" id="tokf" aria-label="Hạn token GitHub"><span id="tokLine">—</span></footer>
 
@@ -347,10 +357,6 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 <section class="sec" id="backlogSec" aria-labelledby="blT" hidden>
   <div class="sechead"><h2 id="blT">Tồn đọng</h2><span id="blSub"></span></div>
   <ul class="mlist" id="backlog" aria-label="Việc trễ từ các ngày trước"></ul>
-</section>
-<section class="sec" id="upSec" aria-labelledby="upT" hidden>
-  <div class="sechead"><h2 id="upT">Sắp tới</h2><span>7 ngày tiếp theo</span></div>
-  <ul class="mlist" id="upcoming" aria-label="Việc trong 7 ngày tới"></ul>
 </section>
 
 </div>
@@ -746,6 +752,19 @@ function isLate(t){
 const isCur = (t,nm) => t.date===today() && t.start<=nm && nm<t.end && t.status!=="done" && t.status!=="skip";
 
 /* bây giờ */
+function renderNow(){
+  const nm=nowMin(), list=dayTasks(today()).filter(t=>!filter||t.cat===filter);
+  const cur=list.filter(t=>isCur(t,nm)), next=list.find(t=>t.start>nm&&t.status!=="done"&&t.status!=="skip");
+  const el=$("now"); const nx = next ? `<div class="nx">Tiếp theo: <b>${esc(next.title)}</b> lúc <span class="mono">${hm(next.start)}</span>, sau ${dur(next.start-nm)}</div>` : "";
+  if(cur.length){
+    const t=cur[0], p=Math.min(100,(nm-t.start)/(t.end-t.start)*100);
+    el.hidden=false; el.className="now";
+    el.innerHTML=`<div><div class="lbl">ĐANG DIỄN RA${cur.length>1?` · +${cur.length-1} việc khác`:""}</div><div class="nm">${esc(t.title)}</div></div>
+      <div class="rt">còn<b>${dur(t.end-nm)}</b></div><div class="bar"><i style="width:${p.toFixed(1)}%"></i></div>${nx}`;
+  } else {                                  // không có việc nào đang diễn ra: ẩn hẳn ô, không hiện dòng "Bây giờ"
+    el.hidden=true; el.innerHTML="";
+  }
+}
 
 /* lưới số liệu */
 function stats(d,all){
@@ -938,7 +957,7 @@ function mrow(t,extra){
 }
 function renderPage(){
   const onCat=!!filter;
-  $("pageHead").hidden=!onCat; $("catSec").hidden=onCat; $("backlogSec").hidden=!onCat; $("upSec").hidden=!onCat;
+  $("pageHead").hidden=!onCat; $("catSec").hidden=onCat; $("backlogSec").hidden=!onCat;
   $("lsT").textContent = onCat ? "Việc trong ngày" : "Danh sách việc";
   document.title = "Way of the Dragon";
   $("brand").classList.add("sub"); $("brandCat").textContent = onCat ? CATS[filter].label : "Overall";
@@ -952,10 +971,6 @@ function renderPage(){
   $("blSub").textContent = back.length ? `${back.length} việc chưa xong` : "";
   $("backlog").innerHTML = back.length ? back.slice(0,30).map(t=>mrow(t,`<span class="st late">trễ ${Math.round((pdate(td)-pdate(t.date))/864e5)} ngày</span>`)).join("")
     : `<li class="none">Không có việc tồn đọng.</li>`;
-  const end=addDays(viewDate,7);
-  const up=mine.filter(t=>t.date>viewDate&&t.date<=end).sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start);
-  $("upcoming").innerHTML = up.length ? up.map(t=>mrow(t,`<span class="st">${dur(t.end-t.start)}</span>`)).join("")
-    : `<li class="none">Chưa có việc nào trong 7 ngày tới.</li>`;
 }
 /* ===== Bảng Mua sắm Cá nhân (không nằm trong danh sách việc) ===== */
 const SW=64; let swOpen=null, swDrag=null;
@@ -1037,7 +1052,7 @@ $("shopBody").addEventListener("pointerup",swEnd); $("shopBody").addEventListene
 document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)) swClose(); },true);
 $("shopBox").addEventListener("focusout",()=>setTimeout(()=>{ if(swDrag||swOpen) return; if(!$("shopBox").contains(document.activeElement)) renderShop(true); },80));
 
-function render(){ renderGrp(); renderDrawer(); renderPage(); renderTiles(); renderList(); renderShop(); renderWeek(); const all=dayTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
+function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); renderTiles(); renderList(); renderShop(); renderWeek(); const all=dayTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
 
 /* hộp thoại */
 let editing=null, delArmed=false;
@@ -1175,7 +1190,7 @@ $("gList").addEventListener("click",e=>{
   if(openGrp==="all"||openGrp==="done") return;
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t){ closeGroup(); openDlg(t,!filter); } } });
-for(const id of ["backlog","upcoming"]) $(id).addEventListener("click",e=>{
+for(const id of ["backlog"]) $(id).addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); } });
 $("wcal").addEventListener("click",e=>{
@@ -1256,10 +1271,8 @@ if(document.documentElement.classList.contains("desk")){
   const mk=c=>{ const d=document.createElement("div"); d.className="col "+c; cols.appendChild(d); return d; };
   const L=mk("colL"), M=mk("colM"), R=mk("colR");
   $("pageHead").after(cols);
-  for(const id of ["wkT","stT","upSec","backlogSec"]) { const e=sec(id); e&&L.appendChild(e); }   // Sắp tới nằm dưới Tiến độ
+  for(const id of ["now","wkT","stT","backlogSec"]) { const e=sec(id); e&&L.appendChild(e); }   // Sắp tới nằm dưới Tiến độ
   M.appendChild(sec("catSec")); M.appendChild(sec("lsT"));          // Hạng mục nằm trên Danh sách việc
-} else {
-  $("stT").closest("section").after($("upSec"));                     // điện thoại: Sắp tới ngay dưới Tiến độ
 }
 initCloud();
 </script>
