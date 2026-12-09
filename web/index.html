@@ -235,7 +235,8 @@ html.desk .cal .ev{font-size:11px}
 .shwrap{position:relative;overflow:hidden}
 .shtab tr[data-id]{touch-action:pan-y;transition:transform .22s ease,opacity .3s}
 .shtab tr.drag{transition:none;user-select:none;-webkit-user-select:none}
-.shx{all:unset;position:absolute;right:8px;width:46px;display:grid;place-items:center;background:color-mix(in oklab,var(--t300) 16%,var(--surface));color:var(--t300);border:1.5px solid var(--t300);border-radius:12px;font:600 18px var(--f-body);letter-spacing:0;cursor:pointer;z-index:1;box-sizing:border-box;transition:background .15s}
+.shtab .sk{position:relative}
+.shx{all:unset;position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:40px;height:26px;display:grid;place-items:center;background:color-mix(in oklab,var(--t300) 16%,var(--surface));color:var(--t300);border:1.5px solid var(--t300);border-radius:8px;font:600 15px/1 var(--f-body);cursor:pointer;box-sizing:border-box;transition:background .15s}
 .shx:hover,.shx:active,.shx:focus-visible{background:var(--t300);color:var(--bg)}
 .shx[hidden]{display:none}
 .shtab{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -314,7 +315,7 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
   <ul class="list" id="list" aria-label="Các việc trong ngày"></ul>
   <div class="shop" id="shopBox" hidden>
     <div class="shead"><i aria-hidden="true"></i><h3>Mua sắm Cá nhân</h3><span id="shopCnt"></span></div>
-    <div class="shwrap"><button type="button" class="shx" id="shopX" hidden aria-label="Xoá dòng này">X</button><table class="shtab"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>
+    <div class="shwrap"><table class="shtab"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>
       <thead><tr><th>STT</th><th>Tên hàng hóa</th><th>Dự kiến</th><th>Giá dự kiến (VNĐ)</th><th>Tình trạng</th></tr></thead>
       <tbody id="shopBody"></tbody></table></div>
   </div>
@@ -975,7 +976,7 @@ function renderShop(force){
     <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Tên hàng hóa" placeholder="Tên hàng">${esc(t.title)}</textarea></td>
     <td><input type="date" data-f="date" class="${t.date&&t.date<today()&&t.status!=="done"?"late":""}" value="${esc(t.date||"")}" aria-label="Ngày dự kiến"></td>
     <td><input class="pr" type="text" inputmode="numeric" autocomplete="off" data-f="price" value="${fmtPrice(t.price)}" placeholder="0" aria-label="Giá dự kiến (VNĐ)"></td>
-    <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành">${t.status==="done"?"✓":""}</button></div></td></tr>`).join("")
+    <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành">${t.status==="done"?"✓":""}</button><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
     +`<tr class="add"><td><button class="plus" type="button" id="shopAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="4"></td></tr>`;
   swClose(); for(const ta of $("shopBody").querySelectorAll("textarea")) fitTa(ta);
   shopCount();
@@ -990,6 +991,7 @@ $("shopBody").addEventListener("click",e=>{
     renderShop(true); const ta=$("shopBody").querySelector(`tr[data-id="${id}"] textarea`); if(ta) ta.focus(); return;
   }
   const {tr,t}=shopRow(e); if(!t) return; const f=e.target.closest("[data-f]")?.dataset.f;
+  if(f==="del"){ swClose(); saveShop({...t,deleted:true}); renderShop(true); return; }
   if(f==="ck"){ const done=t.status!=="done"; saveShop({...t,status:done?"done":"todo"}); tr.classList.toggle("done",done); tr.classList.add("fade"); setTimeout(()=>renderShop(true),320); }
 
 });
@@ -1007,9 +1009,7 @@ $("shopBody").addEventListener("change",e=>{
 });
 $("shopBody").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá */
-function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen=null; } $("shopX").hidden=true; }
-function swShow(tr){ const w=$("shopBox").querySelector(".shwrap").getBoundingClientRect(), r=tr.getBoundingClientRect(), x=$("shopX");
-  x.style.top=(r.top-w.top+8)+"px"; x.style.height=(r.height-16)+"px"; x.hidden=false; x.dataset.id=tr.dataset.id; }
+function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen=null; } }
 $("shopBody").addEventListener("pointerdown",e=>{
   const tr=e.target.closest("tr[data-id]"); if(!tr||e.button>0) return;
   if(swOpen&&swOpen!==tr) swClose();
@@ -1018,15 +1018,14 @@ $("shopBody").addEventListener("pointerdown",e=>{
 $("shopBody").addEventListener("pointermove",e=>{
   const d=swDrag; if(!d||e.pointerId!==d.id) return; const dx=e.clientX-d.x, dy=e.clientY-d.y;
   if(!d.on){ if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy)*1.3){ if(Math.abs(dy)>12) swDrag=null; return; }
-    d.on=true; d.tr.classList.add("drag"); try{ d.tr.setPointerCapture(e.pointerId); }catch(x){} if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); getSelection().removeAllRanges(); $("shopX").hidden=true; }
+    d.on=true; d.tr.classList.add("drag"); try{ d.tr.setPointerCapture(e.pointerId); }catch(x){} if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); getSelection().removeAllRanges(); }
   d.v=Math.max(-SW,Math.min(0,d.base+dx)); d.tr.style.transform=`translateX(${d.v}px)`;
 });
 const swEnd=e=>{ const d=swDrag; swDrag=null; if(!d||!d.on) return; d.tr.classList.remove("drag");
-  if(d.v<-SW/2){ d.tr.style.transform=`translateX(${-SW}px)`; swOpen=d.tr; swShow(d.tr); } else { d.tr.style.transform=""; if(swOpen===d.tr) swOpen=null; $("shopX").hidden=true; }
+  if(d.v<-SW/2){ d.tr.style.transform=`translateX(${-SW}px)`; swOpen=d.tr; } else { d.tr.style.transform=""; if(swOpen===d.tr) swOpen=null; }
   const stop=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; d.tr.addEventListener("click",stop,{capture:true,once:true}); setTimeout(()=>d.tr.removeEventListener("click",stop,true),0); };
 $("shopBody").addEventListener("pointerup",swEnd); $("shopBody").addEventListener("pointercancel",swEnd);
-document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)&&!e.target.closest("#shopX")) swClose(); },true);
-$("shopX").addEventListener("click",()=>{ const t=tasks.get($("shopX").dataset.id); swClose(); if(t){ saveShop({...t,deleted:true}); renderShop(true); } });
+document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)) swClose(); },true);
 $("shopBox").addEventListener("focusout",()=>setTimeout(()=>{ if(swDrag||swOpen) return; if(!$("shopBox").contains(document.activeElement)) renderShop(true); },80));
 
 function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); renderTiles(); renderList(); renderShop(); renderWeek(); const all=dayTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
