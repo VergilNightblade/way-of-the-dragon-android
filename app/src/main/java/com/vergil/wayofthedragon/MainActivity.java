@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private long lastUpdateCheck = 0;
+    private long lastUpdateCheck = 0, lastApkCheck = 0;
     private FrameLayout splash;
     private UpdateBar bar;
     private TextView pct;
@@ -246,19 +246,37 @@ public class MainActivity extends Activity {
     /** Kiểm tra bản giao diện mới trên mạng (nền); có bản mới thì báo cho trang tự tải lại khi rảnh. */
     private void checkUpdate() {
         long now = System.currentTimeMillis();
-        if (now - lastUpdateCheck < 10 * 60 * 1000L) return;
+        if (now - lastUpdateCheck < 20 * 1000L) return;
         lastUpdateCheck = now;
+        final boolean apkToo = now - lastApkCheck > 10 * 60 * 1000L;
+        if (apkToo) lastApkCheck = now;
         io.execute(() -> {
             if (Updater.check(getApplicationContext())) {
                 ui.post(() -> { if (web != null) web.evaluateJavascript("window.__wotdUpdate&&window.__wotdUpdate()", null); });
             }
+            if (apkToo) Updater.checkApk(getApplicationContext());
         });
+    }
+
+    /** Khi app đang mở: cứ 45 giây hỏi GitHub một lần (gửi ETag nên khi chưa đổi gần như không tốn dữ liệu). */
+    private final Runnable pollUpdate = new Runnable() {
+        @Override public void run() {
+            checkUpdate();
+            ui.postDelayed(this, 45 * 1000L);
+        }
+    };
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ui.removeCallbacks(pollUpdate);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        checkUpdate();
+        ui.removeCallbacks(pollUpdate);
+        ui.post(pollUpdate);
         BgSync.arm(getApplicationContext(), false);
         io.execute(() -> { try { BgSync.flushPendingAsync(getApplicationContext()); } catch (Exception ignored) { } });
     }

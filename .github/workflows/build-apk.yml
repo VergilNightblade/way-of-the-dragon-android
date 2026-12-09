@@ -35,7 +35,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v2.0.${{ github.run_number }}"
-          gh release create "$TAG" WayOfTheDragon.apk --title "Way of the Dragon $TAG" --notes "Tải WayOfTheDragon.apk bên dưới rồi mở trên điện thoại để cài." --latest
+          VC=$(grep -oP 'versionCode\s+\K\d+' app/build.gradle | head -1)
+          VN=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle | head -1)
+          gh release create "$TAG" WayOfTheDragon.apk --title "Way of the Dragon $TAG" --notes "Tải WayOfTheDragon.apk bên dưới rồi mở trên điện thoại để cài.
+          versionCode: $VC versionName: $VN" --latest
           mkdir /tmp/apkbr && cp WayOfTheDragon.apk /tmp/apkbr/ && cd /tmp/apkbr
           git init -q -b apk && git add WayOfTheDragon.apk
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "APK $TAG"

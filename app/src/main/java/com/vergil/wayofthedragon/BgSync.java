@@ -75,6 +75,7 @@ final class BgSync {
         String repo = sp.getString("repo", ""), path = sp.getString("path", ""), token = sp.getString("token", "");
         if (repo.isEmpty() || token.isEmpty()) return;
         synchronized (LOCK) { flushPending(c); }
+        try { Updater.check(c); Updater.checkApk(c); } catch (Exception ignored) { }   // tải sẵn giao diện mới, báo nếu có APK mới
         try {
             HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/" + repo + "/contents/"
                     + (path.isEmpty() ? "data.json" : path)).openConnection();
