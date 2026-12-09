@@ -8,7 +8,6 @@ import android.content.Intent;
 public class ReminderReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        Reminders.show(context, intent.getIntExtra("nid", 0),
-                intent.getStringExtra("title"), intent.getStringExtra("text"));
+        Reminders.fired(context, intent);
     }
 }

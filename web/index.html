@@ -1230,8 +1230,9 @@ function tick(){
   if(m!==lastMin){ lastMin=m; if(today()!==lastDay){ if(viewDate===lastDay) viewDate=today(); lastDay=today(); } render(); }
 }
 
-/* ===== Nhắc việc (chỉ bản Android): thông báo trước 10 phút và đúng giờ bắt đầu ===== */
-const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=10;
+/* ===== Nhắc việc (chỉ bản Android): báo trước 10 phút, rồi từ giờ bắt đầu cứ 5 phút báo lại
+   cho tới khi việc được bấm hoàn thành hoặc chạm hạn chót (giờ kết thúc) ===== */
+const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=10, REM_EVERY=5;
 let remindOn = lsGet(LS_REM,true), remT=null;
 function buildReminders(){
   if(!remindOn) return [];
@@ -1240,11 +1241,13 @@ function buildReminders(){
   const label=t=>CATS[t.cat]?CATS[t.cat].label:"";
   for(const t of tasks.values()){
     if(t.deleted||t.shop||(t.status!=="todo"&&t.status!=="doing")) continue;
-    const s=at(t.date,t.start); if(s<=now||s>horizon) continue;
+    const s=at(t.date,t.start); if(s>horizon) continue;
     if(t.start===0 && chainOf(t)[0]!==t) continue;            // đoạn nối tiếp của việc nhiều ngày: không nhắc lại
+    const ch=chainOf(t), lastSeg=ch[ch.length-1], dl=at(lastSeg.date,lastSeg.end);   // hạn chót = giờ kết thúc của đoạn cuối
+    if(dl<=now) continue;                                     // đã quá hạn: thôi nhắc
     const e=t.end>=1440?"24:00":hm(t.end), lead=s-REM_LEAD*60000;
     if(lead>now) out.push({k:t.id+":p",at:lead,title:t.title,text:`Bắt đầu lúc ${hm(t.start)} · ${label(t)}`});
-    out.push({k:t.id+":s",at:s,title:t.title,text:`Đến giờ: ${hm(t.start)}–${e} · ${label(t)}`});
+    out.push({k:t.id+":s",at:s,every:REM_EVERY*60000,until:dl,title:t.title,text:`Đến giờ: ${hm(t.start)}–${e} · ${label(t)}`});
   }
   return out.sort((a,b)=>a.at-b.at).slice(0,120);
 }

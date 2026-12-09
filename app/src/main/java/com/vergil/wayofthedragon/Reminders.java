@@ -15,8 +15,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Nhắc việc: trang app gửi xuống danh sách [{k, at, title, text}] (at = mili giây).
+ * Nhắc việc: trang app gửi xuống danh sách [{k, at, title, text, every?, until?}] (mili giây).
  * Mỗi mục là một báo thức hệ thống; danh sách được lưu lại để đặt lại sau khi khởi động máy.
+ * Mục có "every" + "until" là nhắc lặp: cứ mỗi "every" ms lại báo một lần cho tới "until" (hạn chót).
+ * Việc được bấm hoàn thành thì app gửi danh sách mới (không còn mục đó) và chuỗi lặp bị huỷ.
  */
 final class Reminders {
     static final String CHANNEL = "reminders";
@@ -34,45 +36,79 @@ final class Reminders {
     static synchronized void apply(Context c, String json) {
         SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        java.util.HashSet<String> keep = new java.util.HashSet<>();
+        try {
+            JSONArray nw = new JSONArray(json);
+            for (int n = 0; n < nw.length(); n++) keep.add(nw.getJSONObject(n).getString("k"));
+        } catch (Exception ignored) { }
         try {
             JSONArray old = new JSONArray(sp.getString(KEY_LIST, "[]"));
             for (int n = 0; n < old.length(); n++) {
-                PendingIntent p = PendingIntent.getBroadcast(c, 0, intentFor(c, old.getJSONObject(n).getString("k")),
+                String k = old.getJSONObject(n).getString("k");
+                PendingIntent p = PendingIntent.getBroadcast(c, 0, intentFor(c, k),
                         PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
                 if (p != null) { am.cancel(p); p.cancel(); }
+                if (!keep.contains(k)) nm.cancel(k.hashCode());            // việc đã xong/xoá/quá hạn: gỡ thông báo đang hiện
             }
         } catch (Exception ignored) { }
         sp.edit().putString(KEY_LIST, json).apply();
         schedule(c, json);
     }
 
-    /** Đặt báo thức cho các mục còn ở tương lai. */
+    /** Đặt báo thức cho các mục còn ở tương lai (mục lặp: lần kế tiếp còn trước hạn chót). */
     static void schedule(Context c, String json) {
-        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         long now = System.currentTimeMillis();
         try {
             JSONArray a = new JSONArray(json);
             for (int n = 0; n < a.length(); n++) {
                 JSONObject o = a.getJSONObject(n);
-                long at = o.optLong("at", 0);
-                if (at <= now) continue;
-                String key = o.getString("k");
-                Intent i = intentFor(c, key);
-                i.putExtra("title", o.optString("title", ""));
-                i.putExtra("text", o.optString("text", ""));
-                i.putExtra("nid", key.hashCode());
-                PendingIntent p = PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                try {
-                    if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
-                    } else {
-                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
-                    }
-                } catch (SecurityException e) {
-                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+                long at = o.optLong("at", 0), every = o.optLong("every", 0), until = o.optLong("until", 0);
+                if (every > 0 && until > 0 && at <= now) {                 // chuỗi lặp đã bắt đầu: tìm lần kế tiếp
+                    at = at + ((now - at) / every + 1) * every;
                 }
+                if (at <= now || (until > 0 && at >= until)) continue;
+                arm(c, o.getString("k"), at, o.optString("title", ""), o.optString("text", ""), every, until);
             }
         } catch (Exception ignored) { }
+    }
+
+    /** Đặt một báo thức hệ thống. */
+    static void arm(Context c, String key, long at, String title, String text, long every, long until) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        Intent i = intentFor(c, key);
+        i.putExtra("k", key);
+        i.putExtra("title", title);
+        i.putExtra("text", text);
+        i.putExtra("nid", key.hashCode());
+        i.putExtra("at", at);
+        i.putExtra("every", every);
+        i.putExtra("until", until);
+        PendingIntent p = PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+            }
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+        }
+    }
+
+    /** Một lần báo của chuỗi lặp vừa nổ: hiện thông báo rồi đặt lần kế tiếp nếu còn trước hạn chót. */
+    static void fired(Context c, Intent in) {
+        long every = in.getLongExtra("every", 0), until = in.getLongExtra("until", 0), at = in.getLongExtra("at", 0);
+        long now = System.currentTimeMillis();
+        String text = in.getStringExtra("text");
+        if (every > 0 && until > 0) {
+            if (now >= until) return;                                        // đã chạm hạn chót: dừng
+            long left = (until - now + 59999) / 60000;
+            text = (text == null ? "" : text) + " · còn " + (left >= 60 ? (left / 60) + " giờ " + (left % 60 > 0 ? (left % 60) + " phút" : "") : left + " phút");
+            long next = Math.max(at, now) + every;
+            if (next < until) arm(c, in.getStringExtra("k"), next, in.getStringExtra("title"), in.getStringExtra("text"), every, until);
+        }
+        show(c, in.getIntExtra("nid", 0), in.getStringExtra("title"), text == null ? "" : text.trim());
     }
 
     /** Hiện một thông báo ngay. */
@@ -80,7 +116,7 @@ final class Reminders {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Nhắc việc", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Nhắc trước giờ và đúng giờ bắt đầu công việc");
+            ch.setDescription("Nhắc trước giờ, rồi nhắc liên tục từ giờ bắt đầu cho tới khi xong việc hoặc hết hạn");
             nm.createNotificationChannel(ch);
         }
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -95,6 +131,7 @@ final class Reminders {
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(false)
                 .setContentIntent(tap);
         nm.notify(nid, b.build());
     }
