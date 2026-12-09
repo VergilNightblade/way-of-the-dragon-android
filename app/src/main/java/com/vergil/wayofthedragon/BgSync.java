@@ -277,6 +277,7 @@ final class BgSync {
                 }
                 writeLocal(c, all);
                 sp.edit().putStringSet("pending", pend).apply();
+                MainActivity.notifyDataChanged();                       // app đang mở: cập nhật danh sách ngay
                 Reminders.apply(c, build(all).toString());
             } catch (Exception ignored) { }
             flushPending(c);

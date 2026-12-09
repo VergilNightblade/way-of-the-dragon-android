@@ -63,6 +63,14 @@ public class MainActivity extends Activity {
     private static final int TEAL = Color.rgb(0, 77, 64);
 
     private WebView web;
+    private static java.lang.ref.WeakReference<MainActivity> live;
+
+    /** Dữ liệu trên máy vừa đổi từ bên ngoài (nút Hoàn thành ở thông báo): bảo trang đang mở nạp lại. */
+    static void notifyDataChanged() {
+        MainActivity a = live == null ? null : live.get();
+        if (a == null) return;
+        a.ui.post(() -> { if (a.web != null) a.web.evaluateJavascript("window.__wotdPull&&window.__wotdPull()", null); });
+    }
     private View statusPad, navPad;
     private ValueCallback<Uri[]> fileCallback;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -75,6 +83,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle saved) {
+        live = new java.lang.ref.WeakReference<>(this);
         super.onCreate(saved);
         getWindow().setStatusBarColor(TEAL);
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -330,6 +339,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (live != null && live.get() == this) live = null;
         io.shutdown();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
