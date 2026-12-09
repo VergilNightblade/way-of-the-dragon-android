@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#004d40">
-<title>Kế hoạch theo giờ</title>
+<title>Way of the Dragon</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="icon" href="logo.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -340,6 +340,9 @@ html.desk .cal .ev{font-size:11px}
 .dadd .btn span{font-size:20px;line-height:1}
 .dadd small{font-weight:400;opacity:.8;font-size:12px}
 .drawer{max-height:calc(100dvh - 130px);overflow-y:auto}
+.drem{padding:10px 14px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.drem[hidden]{display:none}
+.drem .dsmsg{width:100%}
 .dstore{padding:10px 14px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .dsinfo{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}.dsinfo b{color:var(--ink);font-weight:600}
 .dsinfo.err{color:var(--bad)}.dsinfo:empty{display:none}
@@ -370,6 +373,12 @@ html.desk .cal .ev{font-size:11px}
   <div class="dlabel" id="dLabel">Hạng mục</div>
   <ul class="dnav" id="dnav"></ul>
   <div class="dadd"><button class="btn dark" id="addBtn" type="button"><span aria-hidden="true">+</span> Thêm việc<small id="addSub"></small></button></div>
+  <div class="drem" id="drem" hidden>
+    <div class="dlabel" style="padding:0;width:100%">Nhắc việc</div>
+    <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 10 phút và đúng giờ: <b id="remState">Bật</b></button>
+    <button class="btn link" id="remTest" type="button">Gửi thử</button>
+    <div class="dsmsg" id="remMsg" role="status"></div>
+  </div>
   <div class="dstore">
     <div class="dlabel" style="padding:0">Đồng bộ cloud</div>
     <div class="dsinfo" id="syInfo"></div>
@@ -506,7 +515,7 @@ mergeIn(lsGet(LS_TASKS,[]));
 if (NATIVE) { try{ const raw=NATIVE.readData(); if(raw) mergeIn(JSON.parse(raw)); }catch(e){} }
 let nativeT=null;
 const cacheLocal = () => { lsSet(LS_TASKS,[...tasks.values()]);
-  if(NATIVE){ clearTimeout(nativeT); nativeT=setTimeout(()=>{ try{ NATIVE.writeData(JSON.stringify([...tasks.values()])); }catch(e){} },300); } };
+  if(NATIVE){ clearTimeout(nativeT); nativeT=setTimeout(()=>{ try{ NATIVE.writeData(JSON.stringify([...tasks.values()])); }catch(e){} try{ syncReminders(); }catch(e){} },300); } };
 window.addEventListener("pagehide",()=>{ if(NATIVE){ clearTimeout(nativeT); try{ NATIVE.writeData(JSON.stringify([...tasks.values()])); }catch(e){} } });
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
 const setStore = (t,bad) => { $("store").textContent=t; $("store").className="store"+(bad?" err":""); };
@@ -864,7 +873,7 @@ function renderPage(){
   const onCat=!!filter;
   $("pageHead").hidden=!onCat; $("catSec").hidden=onCat; $("backlogSec").hidden=!onCat; $("upSec").hidden=!onCat;
   $("lsT").textContent = onCat ? "Việc trong ngày" : "Danh sách việc";
-  document.title = onCat ? `${CATS[filter].label} · Kế hoạch theo giờ` : "Kế hoạch theo giờ";
+  document.title = "Way of the Dragon";
   $("brand").classList.add("sub"); $("brandCat").textContent = onCat ? CATS[filter].label : "Overall";
   if(!onCat) return;
   const mine=[...tasks.values()].filter(t=>!t.deleted&&t.cat===filter), td=today();
@@ -1037,6 +1046,39 @@ function tick(){
   $("clkDate").textContent=d.toLocaleDateString("vi-VN",{weekday:"long",day:"numeric",month:"numeric",year:"numeric"});
   const m=d.getHours()*60+d.getMinutes();
   if(m!==lastMin){ lastMin=m; if(today()!==lastDay){ if(viewDate===lastDay) viewDate=today(); lastDay=today(); } render(); }
+}
+
+/* ===== Nhắc việc (chỉ bản Android): thông báo trước 10 phút và đúng giờ bắt đầu ===== */
+const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=10;
+let remindOn = lsGet(LS_REM,true), remT=null;
+function buildReminders(){
+  if(!remindOn) return [];
+  const now=Date.now(), horizon=now+14*864e5, out=[];
+  const at=(d,m)=>{ const x=pdate(d); return new Date(x.getFullYear(),x.getMonth(),x.getDate(),0,m).getTime(); };
+  const label=t=>CATS[t.cat]?CATS[t.cat].label:"";
+  for(const t of tasks.values()){
+    if(t.deleted||(t.status!=="todo"&&t.status!=="doing")) continue;
+    const s=at(t.date,t.start); if(s<=now||s>horizon) continue;
+    if(t.start===0 && chainOf(t)[0]!==t) continue;            // đoạn nối tiếp của việc nhiều ngày: không nhắc lại
+    const e=t.end>=1440?"24:00":hm(t.end), lead=s-REM_LEAD*60000;
+    if(lead>now) out.push({k:t.id+":p",at:lead,title:t.title,text:`Bắt đầu lúc ${hm(t.start)} · ${label(t)}`});
+    out.push({k:t.id+":s",at:s,title:t.title,text:`Đến giờ: ${hm(t.start)}–${e} · ${label(t)}`});
+  }
+  return out.sort((a,b)=>a.at-b.at).slice(0,120);
+}
+function syncReminders(){
+  if(!REMIND) return; clearTimeout(remT);
+  remT=setTimeout(()=>{ try{ NATIVE.scheduleReminders(JSON.stringify(buildReminders())); }catch(e){} },500);
+}
+function askNotif(){ try{ if(NATIVE.notifStatus()==="denied") NATIVE.requestNotifPermission(); }catch(e){} }
+if(REMIND){
+  const renderRem=()=>{ $("remTog").setAttribute("aria-checked",String(remindOn)); $("remState").textContent=remindOn?"Bật":"Tắt"; };
+  $("drem").hidden=false; renderRem();
+  $("remTog").addEventListener("click",()=>{ remindOn=!remindOn; lsSet(LS_REM,remindOn); renderRem(); $("remMsg").textContent=remindOn?"Đã bật nhắc việc.":"Đã tắt nhắc việc."; if(remindOn) askNotif(); syncReminders(); });
+  $("remTest").addEventListener("click",()=>{ let r="denied"; try{ r=NATIVE.testNotification(); }catch(e){}
+    $("remMsg").textContent = r==="ok" ? "Đã gửi thông báo thử." : "Chưa được phép hiện thông báo. Vào Cài đặt › Ứng dụng › Way of the Dragon › Thông báo để bật."; if(r!=="ok") askNotif(); });
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") syncReminders(); });
+  setTimeout(()=>{ if(remindOn) askNotif(); syncReminders(); },1500);
 }
 
 filter = BY_SLUG[location.hash.slice(1)] || null;

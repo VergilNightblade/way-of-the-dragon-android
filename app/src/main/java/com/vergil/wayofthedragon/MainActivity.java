@@ -1,9 +1,12 @@
 package com.vergil.wayofthedragon;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -45,7 +48,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
 
     private static final String START_URL = "file:///android_asset/index.html";
-    private static final int REQ_FILE = 41;
+    private static final int REQ_FILE = 41, REQ_NOTIF = 42;
     private static final int TEAL = Color.rgb(0, 77, 64);
 
     private WebView web;
@@ -210,6 +213,40 @@ public class MainActivity extends Activity {
             io.execute(() -> {
                 try { writeAtomic(json); } catch (Exception ignored) { }
             });
+        }
+
+        /** Trang app gửi danh sách nhắc việc [{k, at, title, text}] để đặt báo thức hệ thống. */
+        @JavascriptInterface
+        public void scheduleReminders(final String json) {
+            if (json == null) return;
+            io.execute(() -> {
+                try { Reminders.apply(getApplicationContext(), json); } catch (Exception ignored) { }
+            });
+        }
+
+        /** "granted" nếu app được phép hiện thông báo, ngược lại "denied". */
+        @JavascriptInterface
+        public String notifStatus() {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            return nm != null && nm.areNotificationsEnabled() ? "granted" : "denied";
+        }
+
+        /** Android 13+: hỏi người dùng quyền hiện thông báo. */
+        @JavascriptInterface
+        public void requestNotifPermission() {
+            ui.post(() -> {
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String testNotification() {
+            if (!"granted".equals(notifStatus())) return "denied";
+            Reminders.show(getApplicationContext(), 7001, "Way of the Dragon", "Thông báo nhắc việc đang hoạt động.");
+            return "ok";
         }
 
         @JavascriptInterface
