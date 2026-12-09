@@ -204,7 +204,7 @@ public class MainActivity extends Activity {
         frame.addView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    private void setProgress(int p) {
+    private void showUpdatePercent(int p) {
         if (bar != null) bar.setPercent(p);
         if (pct != null) pct.setText(p + "%");
     }
@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
         ui.postDelayed(this::finishSplash, 15000);
         io.execute(() -> {
             boolean fresh = false;
-            try { fresh = Updater.check(getApplicationContext(), p -> ui.post(() -> { if (!splashDone) setProgress(p); })); }
+            try { fresh = Updater.check(getApplicationContext(), p -> ui.post(() -> { if (!splashDone) showUpdatePercent(p); })); }
             catch (Exception ignored) { }
             final boolean isNew = fresh;
             ui.post(() -> {
@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
                     if (isNew && web != null) web.evaluateJavascript("window.__wotdUpdate&&window.__wotdUpdate()", null);
                     return;
                 }
-                setProgress(100);
+                showUpdatePercent(100);
                 ui.postDelayed(this::finishSplash, 350);
             });
         });
