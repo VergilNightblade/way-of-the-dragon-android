@@ -386,10 +386,10 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .none{padding:16px;color:var(--muted);font-size:14px;text-align:center}
 </style>
 <section class="sec" id="allSec" aria-labelledby="alT">
-  <div class="sechead"><h2 id="alT">Tất cả việc</h2><span id="alSub"></span></div>
+  <div class="sechead"><div class="alh"><h2 id="alT">Tất cả việc</h2><button type="button" class="lgplus" id="alAdd" aria-label="Thêm việc mới" title="Thêm việc" hidden>+</button></div><span id="alSub"></span></div>
   <ul class="mlist" id="allList" aria-label="Mọi việc chưa xong, từ hiện tại tới tương lai"></ul>
 </section>
-<style>#allSec{display:none}html.desk #allSec{display:block}</style>
+<style>#allSec{display:none}html.desk #allSec{display:block}.alh{display:flex;align-items:center;gap:2px}.alh .lgplus[hidden]{display:none}</style>
 <section class="sec" id="backlogSec" aria-labelledby="blT" hidden>
   <div class="sechead"><h2 id="blT">Tồn đọng</h2><span id="blSub"></span></div>
   <ul class="mlist" id="backlog" aria-label="Việc trễ từ các ngày trước"></ul>
@@ -996,6 +996,7 @@ function mrow(t,extra){
 /* Chỉ bản web (laptop): khoảng trống dưới ô "Công việc" liệt kê mọi việc chưa xong, từ hiện tại tới tương lai, kèm hạn chót */
 function renderAll(){
   const ul=$("allList"); if(!ul||!document.documentElement.classList.contains("desk")) return;
+  $("alAdd").hidden=!filter;                                              // dấu + chỉ có ở các trang hạng mục, không có ở trang chính
   const ts=(d,m)=>{ const x=pdate(d); return new Date(x.getFullYear(),x.getMonth(),x.getDate(),0,m).getTime(); };
   const now=Date.now();
   const arr=[...tasks.values()].filter(t=>!t.deleted&&!t.shop&&(!filter||t.cat===filter)&&(t.status==="todo"||t.status==="doing")&&ts(t.date,t.end)>now)
@@ -1259,6 +1260,7 @@ $("wcal").addEventListener("click",e=>{
   const ch=e.target.closest("[data-day]"); if(ch){ viewDate=ch.dataset.day; render(); return; }
 });
 $("week").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
+$("alAdd").addEventListener("click",()=>{ const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("addBtn").addEventListener("click",()=>{ setDrawer(false,true); const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("wkPrev").addEventListener("click",()=>{ viewDate=addDays(viewDate,-7); render(); });
 $("wkNext").addEventListener("click",()=>{ viewDate=addDays(viewDate,7); render(); });
