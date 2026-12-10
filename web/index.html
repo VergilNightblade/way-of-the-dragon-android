@@ -259,13 +259,14 @@ html.desk .cal .ev{font-size:11px}
 .shx:hover,.shx:active,.shx:focus-visible{background:var(--t300);color:var(--bg)}
 .shx[hidden]{display:none}
 .shtab{width:100%;border-collapse:collapse;table-layout:fixed}
-.shtab .c1{width:9%}.shtab .c2{width:29%}.shtab .c3{width:25%}.shtab .c4{width:24%}.shtab .c5{width:13%}
-html.desk .shtab .c1{width:64px}html.desk .shtab .c3{width:150px}html.desk .shtab .c4{width:170px}html.desk .shtab .c5{width:100px}
+.shtab .c1{width:7%}.shtab .c2{width:9%}.shtab .c3{width:17%}.shtab .c4{width:22%}.shtab .c5{width:21%}.shtab .c6{width:11%}.shtab .c7{width:14%}
+html.desk .shtab .c1{width:64px}html.desk .shtab .c2{width:110px}html.desk .shtab .c4{width:150px}html.desk .shtab .c5{width:170px}html.desk .shtab .c6{width:90px}html.desk .shtab .c7{width:100px}
 .shtab th{font-size:10.5px;font-weight:600;letter-spacing:.02em;color:var(--muted);text-align:left;padding:8px 3px;line-height:1.2;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:color-mix(in oklab,var(--cat) 8%,transparent)}
 .shtab td{padding:6px 3px;border-bottom:1px solid var(--line);vertical-align:middle}
 .shtab tr:last-child td{border-bottom:0}
 .shtab th:first-child,.shtab td:first-child{text-align:center;padding-left:4px;padding-right:4px}
-.shtab th:nth-child(4),.shtab td:nth-child(4){text-align:right}
+.shtab th:nth-child(5),.shtab td:nth-child(5){text-align:right}
+.shtab th:nth-child(6),.shtab td:nth-child(6){text-align:center}
 .shtab th:last-child,.shtab td:last-child{text-align:center}
 .shtab input,.shtab textarea{width:100%;box-sizing:border-box;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--ink);font:inherit;font-size:14px;padding:6px;margin:0;resize:none;overflow:hidden;display:block;line-height:1.3}
 .shtab input:hover,.shtab textarea:hover{border-color:var(--line)}
@@ -275,15 +276,23 @@ html.desk .shtab .c1{width:64px}html.desk .shtab .c3{width:150px}html.desk .shta
 .shtab input[type=date].late{color:var(--bad)}
 .shtab input[type=date]::-webkit-calendar-picker-indicator{opacity:.55;margin:0 0 0 2px;padding:0;width:14px}
 html.phone .shtab input[type=date]::-webkit-calendar-picker-indicator{display:none}
-html.phone .shtab input.pr{font-size:12.5px}
+html.phone .shtab input.pr{font-size:11.5px}
+html.phone .shtab input.cd{font-size:11.5px}
+html.phone .shtab th{font-size:9.5px}
 html.phone .shtab input[type=date]{font-size:11px;padding-left:0;padding-right:0;letter-spacing:-.2px}
 html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-right:3px}
+.shtab input.cd{font-family:var(--f-mono);font-size:12.5px;text-transform:uppercase}
+.shtab select.pri{width:100%;box-sizing:border-box;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--muted);font:600 13px var(--f-mono);padding:6px 0;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none;cursor:pointer}
+.shtab select.pri:hover{border-color:var(--line)}
+.shtab select.pri:focus{outline:none;border-color:var(--t300);background:var(--bg)}
+.shtab select.pri.p1{color:var(--bad)}.shtab select.pri.p2{color:#e0a030}.shtab select.pri.p3{color:var(--accent)}
+.shtab select.pri option{background:var(--surface);color:var(--ink)}
 .shtab input.pr{text-align:right;font-family:var(--f-mono);font-size:13px}
 .shtab .n{font:13px var(--f-mono);color:var(--muted)}
 .shtab .sk{display:flex;align-items:center;justify-content:center;gap:3px}
 .shtab .ck{width:24px;height:24px;border-radius:7px;flex:none}
 .shtab tr.done .ck{background:var(--good);border-color:var(--good);color:#fff}
-.shtab tr.done input,.shtab tr.done textarea{color:var(--muted);text-decoration:line-through}
+.shtab tr.done input,.shtab tr.done textarea,.shtab tr.done select{color:var(--muted);text-decoration:line-through}
 .shtab tr.fade{opacity:0}
 .shtab .add td{border-bottom:0}
 .shtab .plus{all:unset;cursor:pointer;width:26px;height:26px;border-radius:8px;border:1.5px dashed var(--t300);color:var(--t300);display:inline-grid;place-items:center;font-size:18px;line-height:1}
@@ -335,8 +344,8 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
   <ul class="list" id="list" aria-label="Các việc trong ngày"></ul>
   <div class="shop" id="shopBox" hidden>
     <div class="shead"><i aria-hidden="true"></i><h3>Mua sắm Cá nhân</h3><span id="shopCnt"></span></div>
-    <div class="shwrap"><table class="shtab"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>
-      <thead><tr><th>STT</th><th>Tên hàng hóa</th><th>Dự kiến</th><th>Giá dự kiến (VNĐ)</th><th>Tình trạng</th></tr></thead>
+    <div class="shwrap"><table class="shtab"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"><col class="c7"></colgroup>
+      <thead><tr><th>STT</th><th>Mã</th><th>Tên hàng hóa</th><th>Dự kiến</th><th>Giá dự kiến (VNĐ)</th><th>Ưu tiên</th><th>Tình trạng</th></tr></thead>
       <tbody id="shopBody"></tbody></table></div>
   </div>
 </section>
@@ -578,7 +587,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(
 const today = () => dstr(new Date());
 const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"").slice(0,140),start:Math.max(0,Math.min(1439,+t.start|0)),
   end:Math.max(1,Math.min(1440,+t.end|0)),cat:CATS[t.cat]?t.cat:"personal",status:STATUS[t.status]?t.status:"todo",
-  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(t.cat==="personal"&&SUBS[t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0}:{})});
+  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(t.cat==="personal"&&SUBS[t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0}:{})});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
 /* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
@@ -975,21 +984,28 @@ function renderPage(){
 }
 /* ===== Bảng Mua sắm Cá nhân (không nằm trong danh sách việc) ===== */
 const SW=64; let swOpen=null, swDrag=null;
-const shopItems=()=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.deleted); return [...a.filter(t=>t.status!=="done").sort(prioCmp),...a.filter(t=>t.status==="done").sort(prioCmp)]; };
+/* sắp xếp bảng mua sắm: Mã (A→Z, ô trống xuống cuối) → Ưu tiên (I→III, chưa chọn xuống cuối) → ngày dự kiến; món đã xong xuống cuối bảng */
+const shopCmp=(a,b)=>{ const ca=(a.code||"").trim(), cb=(b.code||"").trim();
+  if(ca!==cb){ if(!ca) return 1; if(!cb) return -1; const c=ca.localeCompare(cb,"vi",{numeric:true,sensitivity:"base"}); if(c) return c; }
+  const pa=a.prio||9, pb=b.prio||9; if(pa!==pb) return pa-pb; return prioCmp(a,b); };
+const shopItems=()=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.deleted); return [...a.filter(t=>t.status!=="done").sort(shopCmp),...a.filter(t=>t.status==="done").sort(shopCmp)]; };
+const PRIO=["","I","II","III"];
 const fmtPrice=n=>n>0?Math.round(n).toLocaleString("en-US"):"";
 function shopCount(){ const a=shopItems(), d=a.filter(t=>t.status==="done").length; $("shopCnt").textContent=a.length?`${d}/${a.length} xong`:"0 món"; }
 function renderShop(force){
   const box=$("shopBox"); box.hidden=filter!=="personal"; if(box.hidden) return;
   if(!force && swOpen) return;
-  if(!force && box.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return;
+  if(!force && box.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
   const a=shopItems();
   $("shopBody").innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${t.status==="done"?"done":""}">
     <td><span class="n">${i+1}</span></td>
+    <td><input class="cd" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" data-f="code" value="${esc(t.code||"")}" placeholder="—" aria-label="Mã"></td>
     <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Tên hàng hóa" placeholder="Tên hàng">${esc(t.title)}</textarea></td>
     <td><input type="date" data-f="date" class="${t.date&&t.date<today()&&t.status!=="done"?"late":""}" value="${esc(t.date||"")}" aria-label="Ngày dự kiến"></td>
     <td><input class="pr" type="text" inputmode="numeric" autocomplete="off" data-f="price" value="${fmtPrice(t.price)}" placeholder="0" aria-label="Giá dự kiến (VNĐ)"></td>
+    <td><select class="pri p${t.prio||0}" data-f="prio" aria-label="Ưu tiên (I là cao nhất)">${PRIO.map((l,v)=>`<option value="${v}"${(t.prio||0)===v?" selected":""}>${l||"—"}</option>`).join("")}</select></td>
     <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành">${t.status==="done"?"✓":""}</button><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
-    +`<tr class="add"><td><button class="plus" type="button" id="shopAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="4"></td></tr>`;
+    +`<tr class="add"><td><button class="plus" type="button" id="shopAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="6"></td></tr>`;
   swClose(); for(const ta of $("shopBody").querySelectorAll("textarea")) fitTa(ta);
   shopCount();
 }
@@ -999,7 +1015,7 @@ const shopRow=e=>{ const tr=e.target.closest("tr[data-id]"); return tr?{tr,t:tas
 $("shopBody").addEventListener("click",e=>{
   if(e.target.closest("#shopAdd")){
     if(!ready) return; const id=uid();
-    saveShop({id,date:"",title:"",start:0,end:1,cat:"personal",sub:"canhan",status:"todo",note:"",shop:1,price:0,ord:Date.now()});
+    saveShop({id,date:"",title:"",start:0,end:1,cat:"personal",sub:"canhan",status:"todo",note:"",shop:1,price:0,ord:Date.now(),code:"",prio:0});
     renderShop(true); const ta=$("shopBody").querySelector(`tr[data-id="${id}"] textarea`); if(ta) ta.focus(); return;
   }
   const {tr,t}=shopRow(e); if(!t) return; const f=e.target.closest("[data-f]")?.dataset.f;
@@ -1018,6 +1034,8 @@ $("shopBody").addEventListener("change",e=>{
   if(f==="title") saveShop({...t,title:e.target.value.trim()});
   if(f==="date") saveShop({...t,date:e.target.value||""});
   if(f==="price") saveShop({...t,price:+e.target.value.replace(/\D/g,"")||0});
+  if(f==="code") saveShop({...t,code:e.target.value.trim()});          // xếp lại khi rời khỏi ô (tránh dòng nhảy đi khi đang gõ)
+  if(f==="prio"){ saveShop({...t,prio:+e.target.value||0}); renderShop(true); }
 });
 $("shopBody").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá: bám ngón tay, có lực cản ở cuối, vuốt nhanh cũng mở/đóng */
