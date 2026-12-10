@@ -377,10 +377,17 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .mrow .ti{grid-column:2;font-weight:500;overflow-wrap:anywhere;min-width:0}
 .mrow .ck{grid-row:1/3}
 .mrow .st{grid-column:3;grid-row:1/3;font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.mrow .st small{display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:1px}
 .mrow .st.late{color:var(--bad);font-weight:600}
+.mrow.cur{background:color-mix(in oklab,var(--t300) 12%,transparent)}
 .mrow.done .ti{text-decoration:line-through;color:var(--muted)}.mrow.done .ck{background:var(--good);border-color:var(--good);color:#fff}
 .none{padding:16px;color:var(--muted);font-size:14px;text-align:center}
 </style>
+<section class="sec" id="allSec" aria-labelledby="alT">
+  <div class="sechead"><h2 id="alT">Tất cả việc</h2><span id="alSub"></span></div>
+  <ul class="mlist" id="allList" aria-label="Mọi việc chưa xong, từ hiện tại tới tương lai"></ul>
+</section>
+<style>#allSec{display:none}html.desk #allSec{display:block}</style>
 <section class="sec" id="backlogSec" aria-labelledby="blT" hidden>
   <div class="sechead"><h2 id="blT">Tồn đọng</h2><span id="blSub"></span></div>
   <ul class="mlist" id="backlog" aria-label="Việc trễ từ các ngày trước"></ul>
@@ -984,6 +991,22 @@ function mrow(t,extra){
   return `<li class="mrow ${t.status}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
     <span class="d">${fmtD(t.date)} · ${hm(t.start)}–${hm(t.end)}</span><span class="ti">${esc(t.title)}</span>${extra}</li>`;
 }
+/* Chỉ bản web (laptop): khoảng trống dưới ô "Công việc" liệt kê mọi việc chưa xong, từ hiện tại tới tương lai, kèm hạn chót */
+function renderAll(){
+  const ul=$("allList"); if(!ul||!document.documentElement.classList.contains("desk")) return;
+  const ts=(d,m)=>{ const x=pdate(d); return new Date(x.getFullYear(),x.getMonth(),x.getDate(),0,m).getTime(); };
+  const now=Date.now();
+  const arr=[...tasks.values()].filter(t=>!t.deleted&&!t.shop&&(!filter||t.cat===filter)&&(t.status==="todo"||t.status==="doing")&&ts(t.date,t.end)>now)
+    .sort((a,b)=>ts(a.date,a.start)-ts(b.date,b.start)||ts(a.date,a.end)-ts(b.date,b.end));
+  const rel=m=>m>=1440?`${Math.floor(m/1440)} ngày${Math.floor(m%1440/60)?` ${Math.floor(m%1440/60)}h`:""}`:m>=60?`${Math.floor(m/60)}h${String(m%60).padStart(2,"0")}`:`${m} phút`;
+  const MAX=40, shown=arr.slice(0,MAX);
+  ul.innerHTML = shown.length ? shown.map(t=>{
+    const s0=ts(t.date,t.start), e0=ts(t.date,t.end), run=s0<=now;
+    const st = run ? `<span class="st cur">còn ${rel(Math.max(1,Math.ceil((e0-now)/60000)))}<small>hạn ${hm(t.end)}</small></span>` : `<span class="st">sau ${rel(Math.max(1,Math.ceil((s0-now)/60000)))}<small>hạn ${hm(t.end)}</small></span>`;
+    return mrow(t,st).replace('<li class="mrow','<li class="mrow'+(run?" cur":""));
+  }).join("")+(arr.length>MAX?`<li class="none">… và ${arr.length-MAX} việc nữa</li>`:"") : `<li class="none">Không có việc nào sắp tới.</li>`;
+  $("alSub").textContent = arr.length?arr.length+" việc":"";
+}
 function renderPage(){
   const onCat=!!filter;
   $("pageHead").hidden=!onCat; $("wkSec").hidden=onCat; $("catSec").hidden=onCat; $("backlogSec").hidden=!onCat;
@@ -1088,7 +1111,7 @@ $("shopBody").addEventListener("pointerup",swEnd); $("shopBody").addEventListene
 document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)) swClose(); },true);
 $("shopBox").addEventListener("focusout",()=>setTimeout(()=>{ if(swDrag||swOpen) return; if(!$("shopBox").contains(document.activeElement)) renderShop(true); },80));
 
-function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); renderTiles(); renderList(); renderShop(); renderWeek(); const all=dayTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
+function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); renderTiles(); renderAll(); renderList(); renderShop(); renderWeek(); const all=dayTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
 
 /* hộp thoại */
 let editing=null, delArmed=false;
@@ -1226,7 +1249,7 @@ $("gList").addEventListener("click",e=>{
   if(openGrp==="all"||openGrp==="done") return;
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t){ closeGroup(); openDlg(t,!filter); } } });
-for(const id of ["backlog"]) $(id).addEventListener("click",e=>{
+for(const id of ["backlog","allList"]) $(id).addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); } });
 $("wcal").addEventListener("click",e=>{
@@ -1335,7 +1358,7 @@ if(document.documentElement.classList.contains("desk")){
   const mk=c=>{ const d=document.createElement("div"); d.className="col "+c; cols.appendChild(d); return d; };
   const L=mk("colL"), M=mk("colM"), R=mk("colR");
   $("pageHead").after(cols);
-  for(const id of ["now","wkT","stT","backlogSec"]) { const e=sec(id); e&&L.appendChild(e); }   // Sắp tới nằm dưới Tiến độ
+  for(const id of ["now","wkT","stT","allSec","backlogSec"]) { const e=sec(id); e&&L.appendChild(e); }   // Sắp tới nằm dưới Tiến độ
   M.appendChild(sec("catSec")); M.appendChild(sec("lsT"));          // Hạng mục nằm trên Danh sách việc
 }
 initCloud();
