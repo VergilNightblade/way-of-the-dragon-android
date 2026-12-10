@@ -120,6 +120,8 @@ html.desk .tile:hover,html.desk .cgrid > *:hover,html.desk .day:hover{border-col
   -webkit-mask-image:linear-gradient(100deg,rgba(0,0,0,.35) 0%,#000 55%,#000 100%);mask-image:linear-gradient(100deg,rgba(0,0,0,.35) 0%,#000 55%,#000 100%)}
 .top>*{position:relative;z-index:1}
 html.desk .top::after{background-size:28px 28px}
+/* APK: WebView đã nằm dưới thanh trạng thái, không cộng thêm safe-area phía trên nữa → header gọn */
+html.phone .top{padding-top:6px;padding-bottom:8px;gap:6px}
 .trow{display:flex;align-items:center;gap:10px}
 .logo{width:44px;height:44px;border-radius:12px;flex:none;object-fit:cover;box-shadow:0 0 0 1px color-mix(in oklab,#fff 25%,transparent)}
 .brand{min-width:0;font-weight:700;font-size:18px;line-height:22px;letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
