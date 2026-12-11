@@ -108,6 +108,50 @@ final class Updater {
         }
     }
 
+
+    /** Địa chỉ tải APK mới nếu trên GitHub Releases có bản APK mới hơn bản đang cài, ngược lại "". Gọi trong luồng nền. */
+    static String apkUrl(Context c) {
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL(RELEASE_API).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(8000);
+            h.setRequestProperty("Accept", "application/vnd.github+json");
+            if (h.getResponseCode() != 200) return "";
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); }
+            org.json.JSONObject j = new org.json.JSONObject(b.toString("UTF-8"));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("versionCode:\\s*(\\d+)").matcher(j.optString("body", ""));
+            if (!m.find() || Long.parseLong(m.group(1)) <= apkVersion(c)) return "";
+            String url = "";
+            org.json.JSONArray as = j.optJSONArray("assets");
+            if (as != null && as.length() > 0) url = as.getJSONObject(0).optString("browser_download_url", "");
+            if (url.isEmpty()) url = j.optString("html_url", "");
+            return url.startsWith("https://github.com/") ? url : "";
+        } catch (Exception e) { return ""; }
+        finally { if (h != null) h.disconnect(); }
+    }
+
+    /** Hỏi GitHub xem có bản giao diện/APK mới chưa áp dụng không (không tải nội dung). Trả JSON {"web":bool,"apk":"url"}. */
+    static String probe(Context c) {
+        boolean web = false;
+        HttpURLConnection h = null;
+        try {
+            SharedPreferences sp = prefs(c);
+            String etag = sp.getString("etag", "");
+            if (!etag.isEmpty() && file(c).exists()) {
+                h = (HttpURLConnection) new URL(URL + "?t=" + System.currentTimeMillis()).openConnection();
+                h.setUseCaches(false); h.setConnectTimeout(8000); h.setReadTimeout(8000);
+                h.setRequestProperty("Cache-Control", "no-cache");
+                h.setRequestProperty("If-None-Match", etag);
+                h.setRequestProperty("Accept-Encoding", "identity");
+                web = h.getResponseCode() == 200;               // 304 = vẫn là bản đã tải
+            }
+        } catch (Exception ignored) {
+        } finally { if (h != null) h.disconnect(); }
+        String apk = apkUrl(c);
+        try { return new org.json.JSONObject().put("web", web).put("apk", apk).toString(); } catch (Exception e) { return "{}"; }
+    }
+
     /** Tải bản mới nhất; trả về true nếu có bản KHÁC bản đang lưu. Gọi trong luồng nền. */
     static boolean check(Context c) { return check(c, null); }
 

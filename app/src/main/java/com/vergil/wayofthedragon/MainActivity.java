@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
@@ -398,6 +399,35 @@ public class MainActivity extends Activity {
                     synchronized (BgSync.LOCK) { writeAtomic(BgSync.keepNewer(getApplicationContext(), json, newer)); }
                     if (newer[0]) notifyDataChanged();      // có thay đổi mới hơn từ widget/thông báo: trang nạp lại
                 } catch (Exception ignored) { }
+            });
+        }
+
+        /** Menu mở: hỏi GitHub có bản mới chưa áp dụng không; kết quả trả về trang qua window.__wotdUpd(json). */
+        @JavascriptInterface
+        public void probeUpdate() {
+            io.execute(() -> {
+                final String j = Updater.probe(getApplicationContext());
+                ui.post(() -> { if (web != null) web.evaluateJavascript("window.__wotdUpd&&window.__wotdUpd(" + org.json.JSONObject.quote(j) + ")", null); });
+            });
+        }
+
+        /** Nút "Cập nhật ngay": tải giao diện mới và tải lại trang ngay; có APK mới thì mở trang tải. */
+        @JavascriptInterface
+        public void updateNow() {
+            io.execute(() -> {
+                final Context a = getApplicationContext();
+                final boolean fresh = Updater.check(a);
+                final String apk = Updater.apkUrl(a);
+                ui.post(() -> {
+                    if (web == null) return;
+                    if (fresh) { web.evaluateJavascript("window.__wotdUpdate&&window.__wotdUpdate(true)", null); return; }
+                    web.evaluateJavascript("window.__wotdUpd&&window.__wotdUpd({web:false,apk:" + org.json.JSONObject.quote(apk) + "})", null);
+                    if (!apk.isEmpty()) {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apk))); } catch (Exception ignored) { }
+                    } else {
+                        web.evaluateJavascript("(function(){var m=document.getElementById('updMsg');if(m)m.textContent='Đã là bản mới nhất.';})()", null);
+                    }
+                });
             });
         }
 

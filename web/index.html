@@ -458,6 +458,10 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
  display:flex;flex-direction:column;transform-origin:bottom left;transform:scale(.9) translateY(10px);opacity:0;visibility:hidden;transition:transform .18s ease,opacity .18s ease,visibility 0s .18s;box-shadow:0 12px 34px rgba(0,0,0,.7)}
 .drawer.open{transform:none;opacity:1;visibility:visible;transition:transform .18s ease,opacity .18s ease}
 .dnav{list-style:none;margin:0;padding:6px 8px 8px;display:flex;flex-direction:column;gap:2px}
+html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
+.dupd{padding:10px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.dupd[hidden]{display:none}
+.dupd .btn{width:100%;font-weight:600;border-radius:12px}
 .dadd{padding:4px 10px 10px;border-top:1px solid var(--line);padding-top:10px}
 .dadd .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;border-radius:12px}
 .dadd .btn span{font-size:20px;line-height:1}
@@ -496,6 +500,10 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
   <div class="dlabel" id="dLabel">Hạng mục</div>
   <ul class="dnav" id="dnav"></ul>
   <div class="dadd"><button class="btn dark" id="addBtn" type="button"><span aria-hidden="true">+</span> Thêm việc<small id="addSub"></small></button></div>
+  <div class="dupd" id="updBox" hidden>
+    <button class="btn dark" id="updBtn" type="button">Cập nhật ngay</button>
+    <div class="dsmsg" id="updMsg" role="status"></div>
+  </div>
   <div class="drem" id="drem" hidden>
     <div class="dlabel" style="padding:0;width:100%">Nhắc việc</div>
     <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 10 phút, rồi giữ thông báo tới khi Hoàn thành: <b id="remState">Bật</b></button>
@@ -1248,6 +1256,7 @@ $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeDlg(); }
 function setDrawer(open,quiet){
   $("drawer").classList.toggle("open",open); $("drawer").setAttribute("aria-hidden",String(!open)); $("scrim").hidden=!open;
   $("menuBtn").setAttribute("aria-expanded",String(open));
+  if(open) probeUpd();
   if(open) setTimeout(()=>{ const c=$("dnav").querySelector('[aria-current="true"]')||$("dnav").querySelector("button"); c&&c.focus(); },60); else if(!quiet) $("menuBtn").focus();
 }
 $("authForm").addEventListener("submit",e=>{ e.preventDefault(); connectGH(); });
@@ -1337,8 +1346,19 @@ function renderTok(now){
 }
 
 /* APK vừa tải xong bản giao diện mới: tải lại trang khi không đang mở cửa sổ hay gõ dở */
-let updPending=false;
-window.__wotdUpdate=()=>{ updPending=true; tryUpd(); };
+let updPending=false, updState={web:false,apk:""};
+window.__wotdUpdate=force=>{ updPending=true; renderUpd(); if(force){ updPending=false; location.reload(); } else tryUpd(); };
+/* Nút "Cập nhật ngay" trong menu (chỉ APK): hiện khi có bản mới trên GitHub mà app chưa kịp áp dụng, tự ẩn khi đã là bản mới nhất */
+window.__wotdUpd=j=>{ try{ const o=typeof j==="string"?JSON.parse(j):j; updState={web:!!o.web,apk:o.apk||""}; }catch(e){} renderUpd(); };
+function renderUpd(){
+  const box=$("updBox"); if(!box) return;
+  const on=!!(NATIVE&&NATIVE.updateNow)&&(updPending||updState.web||!!updState.apk);
+  box.hidden=!on; if(!on){ $("updMsg").textContent=""; return; }
+  $("updBtn").textContent=updState.apk&&!updPending&&!updState.web?"Tải bản APK mới":"Cập nhật ngay";
+}
+function probeUpd(){ try{ if(NATIVE&&typeof NATIVE.probeUpdate==="function") NATIVE.probeUpdate(); }catch(e){} renderUpd(); }
+setTimeout(()=>{ $("updBtn")&&$("updBtn").addEventListener("click",()=>{ $("updMsg").textContent="Đang cập nhật…"; try{ NATIVE.updateNow(); }catch(e){ location.reload(); } }); probeUpd(); },800);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") probeUpd(); });
 /* Việc được hoàn thành từ nút ở thông báo (ghi thẳng vào dữ liệu trên máy): nạp lại vào app, rồi đẩy lên cloud */
 function pullNative(){
   if(!NATIVE||typeof NATIVE.readData!=="function"||typeof tasks==="undefined") return;
@@ -1403,16 +1423,18 @@ function syncReminders(){
     renderBg(); },500);
 }
 function renderBg(){
-  const i=$("bgInfo"), b=$("bgBtn"); if(!i||!b||typeof NATIVE.bgStatus!=="function") return;
+  const i=$("bgInfo"), b=$("bgBtn"); if(!i||!b) return;
+  if(typeof NATIVE.bgStatus!=="function"){ $("drem").hidden=false; return; }
   let st={}; try{ st=JSON.parse(NATIVE.bgStatus()); }catch(e){}
   const miss=[]; if(st.notif===false) miss.push("thông báo"); if(st.exact===false) miss.push("báo thức chính xác"); if(st.battery===false) miss.push("không tối ưu pin");
   i.textContent = !remindOn ? "" : miss.length ? "Chạy ngầm chưa đủ quyền: "+miss.join(", ")+". Hãy bấm nút bên dưới và chọn Cho phép / Không hạn chế." : "Chạy ngầm: đã bật – nhắc việc vẫn hiện khi app đóng, kể cả việc mới thêm từ máy khác (kiểm tra mỗi ~30 phút).";
   b.hidden = !remindOn || !miss.length;
+  $("drem").hidden = remindOn && !miss.length;           // đã cho phép chạy ngầm: ẩn luôn khu vực chạy ngầm và nhắc việc khỏi menu
 }
 function askNotif(){ try{ if(NATIVE.notifStatus()==="denied") NATIVE.requestNotifPermission(); }catch(e){} }
 if(REMIND){
   const renderRem=()=>{ $("remTog").setAttribute("aria-checked",String(remindOn)); $("remState").textContent=remindOn?"Bật":"Tắt"; };
-  $("drem").hidden=false; renderRem();
+  $("drem").hidden=true; renderRem();     // hiện lại chỉ khi còn thiếu quyền chạy ngầm (xem renderBg)
   $("remTog").addEventListener("click",()=>{ remindOn=!remindOn; lsSet(LS_REM,remindOn); renderRem(); $("remMsg").textContent=remindOn?"Đã bật nhắc việc.":"Đã tắt nhắc việc."; if(remindOn) askNotif(); syncReminders(); });
   $("bgBtn").addEventListener("click",()=>{ try{ NATIVE.requestBackground(); }catch(e){} });
   $("remTest").addEventListener("click",()=>{ let r="denied"; try{ r=NATIVE.testNotification(); }catch(e){}
