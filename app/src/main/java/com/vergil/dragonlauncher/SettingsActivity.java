@@ -98,6 +98,28 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < Theme.ALL.length; i++) cards.addView(themeCard(i));
         box.addView(hs);
 
+        // ---- Theme máy
+        section(box, "Theme máy");
+        LinearLayout gt = group(box);
+        action(gt, "Áp dụng theme Dragon cho cả máy",
+                "Hình nền màn hình chính theo chủ đề đang chọn, hình nền khoá đen tuyền. One UI lấy màu hình nền cho thanh thông báo, Cài đặt, bàn phím.",
+                v -> new AlertDialog.Builder(this, dialogTheme())
+                        .setTitle("Áp theme " + th.name + " cho máy?")
+                        .setMessage("Hình nền màn hình chính và màn hình khoá hiện tại sẽ được thay. Muốn đổi lại thì chọn hình nền khác trong Cài đặt của Samsung.")
+                        .setNegativeButton("Huỷ", null)
+                        .setPositiveButton("Áp dụng", (d, w) -> {
+                            Prefs.put(this, Prefs.SYNC_THEME, true);
+                            ThemeSync.apply(this, false);
+                            rebuild();
+                        })
+                        .show());
+        toggle(gt, "Đổi theo khi đổi chủ đề", "Chọn chủ đề Dragon khác thì hình nền máy đổi theo",
+                Prefs.SYNC_THEME, false);
+        choice(gt, "Biểu tượng ứng dụng", new String[]{"Gốc", "Theo chủ đề"}, new int[]{0, 1}, Prefs.ICON_STYLE, 0);
+        action(gt, "Bảng màu hệ thống theo hình nền",
+                "Samsung: Hình nền và phong cách → Bảng màu → chọn bảng màu lấy từ hình nền",
+                v -> ThemeSync.openPalette(this));
+
         // ---- Hình nền
         section(box, "Hình nền");
         LinearLayout g1 = group(box);
@@ -126,6 +148,11 @@ public class SettingsActivity extends Activity {
         toggle(gl, "Màn hình khoá Dragon",
                 "Thay màn hình khoá One UI khi Dragon là launcher mặc định: giờ điện tử, ngày dương/âm, vòng sạc, vân tay. Mở khoá thật vẫn do Samsung (vân tay, mã PIN) kiểm tra.",
                 Prefs.LOCK, true);
+        boolean ov = LockService.canShow(this);
+        action(gl, ov ? "Quyền tự hiện khi tắt màn hình ✓" : "Cấp quyền tự hiện khi tắt màn hình",
+                ov ? "Đã cho phép \"Hiện trên ứng dụng khác\"."
+                        : "Cần quyền \"Hiện trên ứng dụng khác\" để AOD và màn hình khoá Dragon tự bật. Bấm để cấp.",
+                v -> LauncherActivity.openOverlaySettings(this));
         toggle(gl, "AOD Dragon",
                 "Thay Always On Display của Samsung: tắt màn hình vẫn hiện giờ, ngày, vòng sạc ở độ sáng rất thấp. Chạm để bật màn hình khoá. Tốn pin hơn AOD gốc.",
                 Prefs.AOD, true);
@@ -222,6 +249,12 @@ public class SettingsActivity extends Activity {
             if (th.light) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        LockService.sync(this);
     }
 
     @Override
@@ -379,6 +412,7 @@ public class SettingsActivity extends Activity {
         col.addView(name);
         col.setOnClickListener(v -> {
             Prefs.put(this, Prefs.THEME, i);
+            if (Prefs.bool(this, Prefs.SYNC_THEME, false)) ThemeSync.apply(this, true);
             rebuild();
         });
         return col;

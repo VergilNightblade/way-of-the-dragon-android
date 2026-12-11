@@ -108,54 +108,6 @@ public class LauncherActivity extends Activity {
         repo.addListener(appsListener);
         if (repo.isLoaded()) onAppsChanged();
         repo.load();
-
-        // Tắt màn hình → dựng sẵn màn hình khoá Dragon để khi bật lên là thấy ngay
-        screenRx = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context c, Intent i) {
-                onScreenOff(c);
-            }
-        };
-        IntentFilter sf = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenRx, sf, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(screenRx, sf);
-    }
-
-    /**
-     * Màn hình vừa tắt (nút nguồn hoặc hết giờ chờ). Khi Dragon là launcher mặc định:
-     * - bật AOD Dragon (màn hình tối, vẫn hiện giờ) thay cho AOD của Samsung;
-     * - đang ở AOD mà bấm nút nguồn → bật màn hình khoá Dragon;
-     * - AOD đã tự tắt (hết giờ / trong túi) → để màn hình tắt hẳn, dựng sẵn màn hình khoá.
-     */
-    private void onScreenOff(Context c) {
-        if (!Prefs.bool(c, Prefs.LOCK, true) || !HomeRole.isDefault(c)) return;
-        android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
-        if (am != null) {
-            int m = am.getMode();
-            // đang gọi điện: không che màn hình cuộc gọi
-            if (m == android.media.AudioManager.MODE_IN_CALL || m == android.media.AudioManager.MODE_IN_COMMUNICATION
-                    || m == android.media.AudioManager.MODE_RINGTONE) return;
-        }
-        boolean aodOn = Prefs.bool(c, Prefs.AOD, true);
-        if (LockActivity.sleepIntended) {
-            LockActivity.sleepIntended = false;
-            showLock(false, false);
-        } else if (LockActivity.modeAod) {
-            showLock(false, true);
-        } else {
-            showLock(aodOn, aodOn);
-        }
-    }
-
-    private void showLock(boolean aod, boolean wake) {
-        try {
-            Intent i = new Intent(this, LockActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-            i.putExtra(LockActivity.EXTRA_AOD, aod);
-            i.putExtra(LockActivity.EXTRA_WAKE, wake);
-            startActivity(i);
-        } catch (Exception ignored) {
-        }
     }
 
     @Override
@@ -190,7 +142,8 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         applyAll();
-        maybeOfferHome();
+        LockService.sync(this);
+        if (!maybeOfferHome()) maybeAskOverlay();
     }
 
     @Override
@@ -482,6 +435,7 @@ public class LauncherActivity extends Activity {
             w.getDecorView().setSystemUiVisibility(f);
         }
 
+        repo.setStyle(Prefs.integer(this, Prefs.ICON_STYLE, 0), th);
         iconPx = dp(Prefs.iconDp(this));
         grid.setNumColumns(Prefs.cols(this));
         renderHome();
@@ -716,8 +670,8 @@ public class LauncherActivity extends Activity {
     // ------------------------------------------------------------------ thay launcher hiện tại
 
     /** Lần đầu mở Dragon khi nó chưa là màn hình chính: hỏi có muốn thay launcher hiện tại không. */
-    private void maybeOfferHome() {
-        if (Prefs.bool(this, Prefs.HOME_ASKED, false) || HomeRole.isDefault(this)) return;
+    private boolean maybeOfferHome() {
+        if (Prefs.bool(this, Prefs.HOME_ASKED, false) || HomeRole.isDefault(this)) return false;
         Prefs.put(this, Prefs.HOME_ASKED, true);
         String cur = HomeRole.currentName(this);
         root.postDelayed(() -> {
@@ -733,6 +687,39 @@ public class LauncherActivity extends Activity {
                     .setPositiveButton("Thay launcher", (d, w) -> HomeRole.request(this))
                     .show();
         }, 600);
+        return true;
+    }
+
+    /** Màn hình khoá / AOD Dragon cần quyền "Hiện trên ứng dụng khác" để tự bật khi tắt màn hình. */
+    private void maybeAskOverlay() {
+        if (!Prefs.bool(this, Prefs.LOCK, true) || !HomeRole.isDefault(this) || LockService.canShow(this)) return;
+        if (Prefs.bool(this, Prefs.OVERLAY_ASKED, false)) return;
+        Prefs.put(this, Prefs.OVERLAY_ASKED, true);
+        root.postDelayed(() -> {
+            if (isFinishing()) return;
+            new android.app.AlertDialog.Builder(this, th.light
+                    ? android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+                    : android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Cho phép AOD Dragon tự hiện")
+                    .setMessage("Để AOD và màn hình khoá Dragon tự bật khi tắt màn hình, Android cần quyền "
+                            + "\"Hiện trên ứng dụng khác\" cho Dragon Launcher. Dragon chỉ dùng quyền này để mở màn hình khoá của mình.")
+                    .setNegativeButton("Để sau", null)
+                    .setPositiveButton("Cấp quyền", (d, w) -> openOverlaySettings(this))
+                    .show();
+        }, 700);
+    }
+
+    static void openOverlaySettings(android.app.Activity a) {
+        Toast.makeText(a, "Bật \"Cho phép hiện trên ứng dụng khác\" cho Dragon Launcher", Toast.LENGTH_LONG).show();
+        try {
+            a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + a.getPackageName())));
+        } catch (Exception e) {
+            try {
+                a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     @SuppressWarnings("deprecation")

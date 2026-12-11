@@ -20,6 +20,9 @@ import android.view.View;
 final class FpView extends View {
 
     interface Listener {
+        /** Vừa đặt ngón tay lên: xin hệ thống đọc vân tay ngay. */
+        void onScanStart();
+
         /** Đã giữ đủ lâu: quét xong. */
         void onScanComplete();
 
@@ -108,6 +111,7 @@ final class FpView extends View {
                 if (state == IDLE || state == FAIL) {
                     setState(SCAN);
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                    if (listener != null) listener.onScanStart();
                 }
                 return true;
             case MotionEvent.ACTION_UP:

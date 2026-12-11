@@ -16,7 +16,8 @@ final class Prefs {
             NOTIF = "notif", COLS = "cols", ICON = "icon", LABELS = "labels",
             HOME = "home", DOCK = "dock", HIDDEN = "hidden",
             LOCK = "lock", FPY = "fpy", HOME_ASKED = "home_asked",
-            AOD = "aod", AOD_TIME = "aod_time";
+            AOD = "aod", AOD_TIME = "aod_time", OVERLAY_ASKED = "overlay_asked",
+            ICON_STYLE = "icon_style", SYNC_THEME = "sync_theme";
 
     static final int HOME_COLS = 4, HOME_ROWS = 5, DOCK_MAX = 5;
 

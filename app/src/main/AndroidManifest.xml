@@ -6,6 +6,15 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- Màn hình khoá / AOD Dragon: dịch vụ nền nhỏ nghe sự kiện tắt màn hình,
+         quyền "Hiện trên ứng dụng khác" (người dùng tự cấp) để được bật màn hình khoá từ nền. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Theme máy: đặt hình nền màn hình chính và màn hình khoá -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <!-- Chỉ xem được các app có biểu tượng trong menu (không dùng QUERY_ALL_PACKAGES). -->
     <queries>
         <intent>
@@ -60,5 +69,14 @@
             android:screenOrientation="portrait"
             android:taskAffinity="com.vergil.dragonlauncher.lock"
             android:theme="@style/LockTheme" />
+
+        <service
+            android:name=".LockService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Custom lock screen and always-on display for the home app" />
+        </service>
     </application>
 </manifest>

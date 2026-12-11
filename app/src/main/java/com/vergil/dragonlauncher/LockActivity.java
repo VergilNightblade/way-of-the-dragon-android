@@ -66,7 +66,7 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
     private float k;
     private int screenH, col, clockTop = -1;
     private boolean preview, calib, finishing, wasCharging, firstBattery = true;
-    private boolean aod, wake, asleep, near;
+    private boolean aod, wake, asleep, near, dismissPending;
     private FrameLayout stage;
     private android.hardware.SensorManager sm;
     private float aodBright = .02f;
@@ -177,6 +177,7 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
         applyTurnOn();
         if (calibBox != null) calibBox.setVisibility(calib ? View.VISIBLE : View.GONE);
         finishing = false;
+        dismissPending = false;
         if (fp != null && fp.state() != FpView.SCAN) fp.setState(FpView.IDLE);
     }
 
@@ -452,29 +453,51 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
 
     // ------------------------------------------------------------------ mở khoá
 
+    /**
+     * Ngón tay vừa chạm biểu tượng: xin Samsung mở khoá NGAY (không chờ hết hiệu ứng quét),
+     * để cảm biến dưới màn hình đọc luôn ngón tay đang đặt sẵn.
+     */
+    @Override
+    public void onScanStart() {
+        if (finishing || dismissPending) return;
+        if (aod) wakeUp();
+        if (!preview && km != null && km.isKeyguardLocked()) requestUnlock();
+    }
+
     @Override
     public void onScanComplete() {
-        if (finishing) return;
-        if (!preview && Build.VERSION.SDK_INT >= 26 && km != null && km.isKeyguardLocked()) {
-            // xin hệ thống mở khoá: Samsung tự kiểm tra vân tay / mã PIN
-            km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
-                @Override
-                public void onDismissSucceeded() { success(); }
-
-                @Override
-                public void onDismissCancelled() { fp.fail(); }
-
-                @Override
-                public void onDismissError() { fp.fail(); }
-            });
-        } else {
-            success();
-        }
+        if (finishing || dismissPending) return;
+        if (!preview && km != null && km.isKeyguardLocked()) requestUnlock();
+        else success();
     }
 
     @Override
     public void onScanAbort() {
-        fp.fail();
+        // đang chờ Samsung xác thực thì để Samsung quyết định
+        if (!dismissPending) fp.fail();
+    }
+
+    private void requestUnlock() {
+        dismissPending = true;
+        km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+            @Override
+            public void onDismissSucceeded() {
+                dismissPending = false;
+                success();
+            }
+
+            @Override
+            public void onDismissCancelled() {
+                dismissPending = false;
+                fp.fail();
+            }
+
+            @Override
+            public void onDismissError() {
+                dismissPending = false;
+                fp.fail();
+            }
+        });
     }
 
     private void success() {
