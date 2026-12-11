@@ -124,8 +124,22 @@ public class SettingsActivity extends Activity {
         section(box, "Màn hình khoá");
         LinearLayout gl = group(box);
         toggle(gl, "Màn hình khoá Dragon",
-                "Hiện khi tắt màn hình: giờ điện tử, ngày dương/âm, vòng sạc, vân tay. Mở khoá thật vẫn do Samsung (vân tay, mã PIN) kiểm tra.",
+                "Thay màn hình khoá One UI khi Dragon là launcher mặc định: giờ điện tử, ngày dương/âm, vòng sạc, vân tay. Mở khoá thật vẫn do Samsung (vân tay, mã PIN) kiểm tra.",
                 Prefs.LOCK, true);
+        toggle(gl, "AOD Dragon",
+                "Thay Always On Display của Samsung: tắt màn hình vẫn hiện giờ, ngày, vòng sạc ở độ sáng rất thấp. Chạm để bật màn hình khoá. Tốn pin hơn AOD gốc.",
+                Prefs.AOD, true);
+        choice(gl, "Hiện AOD", new String[]{"Luôn", "10 ph", "1 ph"}, new int[]{0, 10, 1}, Prefs.AOD_TIME, 0);
+        action(gl, "Xem thử AOD", "Chạm để chuyển sang màn hình khoá, giữ vân tay để thoát", v -> {
+            Intent i = new Intent(this, LockActivity.class);
+            i.putExtra(LockActivity.EXTRA_PREVIEW, true);
+            i.putExtra(LockActivity.EXTRA_AOD, true);
+            startActivity(i);
+        });
+        action(gl, "Tắt AOD và màn hình khoá trang trí của Samsung",
+                "Cài đặt → Màn hình khoá và AOD → tắt Always On Display, để không chồng lên AOD Dragon. Giữ nguyên kiểu khoá vân tay/mã PIN.",
+                v -> HomeRole.openHomeSettingsRaw(this, android.provider.Settings.ACTION_SETTINGS,
+                        "Vào Màn hình khoá và AOD → tắt Always On Display"));
         action(gl, "Xem thử màn hình khoá", "Nhấn giữ vân tay để thoát", v -> {
             Intent i = new Intent(this, LockActivity.class);
             i.putExtra(LockActivity.EXTRA_PREVIEW, true);

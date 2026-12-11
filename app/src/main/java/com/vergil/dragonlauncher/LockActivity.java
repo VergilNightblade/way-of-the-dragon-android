@@ -41,14 +41,18 @@ import java.util.Calendar;
  * Đây là một lớp hiển thị phủ lên màn hình khoá của Samsung. Việc mở khoá thật (vân tay, mã PIN)
  * vẫn do hệ thống đảm nhiệm: launcher chỉ xin hệ thống mở khoá và chờ kết quả.
  */
-public class LockActivity extends Activity implements FpView.Listener {
+public class LockActivity extends Activity implements FpView.Listener, android.hardware.SensorEventListener {
 
-    static final String EXTRA_PREVIEW = "preview", EXTRA_CALIB = "calib";
+    static final String EXTRA_PREVIEW = "preview", EXTRA_CALIB = "calib", EXTRA_AOD = "aod", EXTRA_WAKE = "wake";
     private static final String[] WD = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
     /** Màn S25 = 780 px dọc theo bản web; tâm cảm biến mặc định ở 640. */
     static final int FP_DEF = 640, FP_MIN = 420, FP_MAX = 740;
 
     static boolean visible;
+    /** Đang hiện AOD (màn hình "tắt" nhưng vẫn hiện giờ, độ sáng thấp). */
+    static volatile boolean modeAod;
+    /** AOD tự tắt hẳn màn hình (hết giờ / úp vào túi): lần tắt màn hình tới không bật lại AOD. */
+    static volatile boolean sleepIntended;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private FrameLayout root;
@@ -62,6 +66,11 @@ public class LockActivity extends Activity implements FpView.Listener {
     private float k;
     private int screenH, col, clockTop = -1;
     private boolean preview, calib, finishing, wasCharging, firstBattery = true;
+    private boolean aod, wake, asleep, near;
+    private FrameLayout stage;
+    private android.hardware.SensorManager sm;
+    private float aodBright = .02f;
+    private final Runnable shiftRun = this::shiftPixels, sleepRun = this::goSleep;
 
     // ------------------------------------------------------------------ vòng đời
 
@@ -71,7 +80,9 @@ public class LockActivity extends Activity implements FpView.Listener {
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         km = getSystemService(KeyguardManager.class);
+        sm = getSystemService(android.hardware.SensorManager.class);
         readIntent(getIntent());
+        applyTurnOn();
         setupWindow();
 
         Rect b = screenBounds();
@@ -88,10 +99,16 @@ public class LockActivity extends Activity implements FpView.Listener {
         };
         root.setBackgroundColor(Color.BLACK);
         root.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return true;
+            // AOD: chạm để bật màn hình khoá
+            if (aod || asleep) wakeUp();
             // chạm ngoài vân tay: báo lỗi như bản web
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && fp.state() == FpView.IDLE) fp.fail();
+            else if (fp.state() == FpView.IDLE) fp.fail();
             return true;
         });
+        // giờ và vòng sạc nằm chung một lớp để dịch điểm ảnh (chống lưu ảnh) khi ở AOD
+        stage = new FrameLayout(this);
+        root.addView(stage, new FrameLayout.LayoutParams(-1, -1));
 
         // ---- cụm giờ, ngày dương, ngày âm, thanh chia
         clock = new LinearLayout(this);
@@ -118,13 +135,13 @@ public class LockActivity extends Activity implements FpView.Listener {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Math.round(290 * k), Math.round(30 * k));
         blp.topMargin = Math.round(-4 * k);   // vạch sáng cách dòng âm lịch 20 px
         clock.addView(bar, blp);
-        root.addView(clock, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        stage.addView(clock, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         // ---- vòng sạc
         int rs = ChargeRing.boxSize(k);
         ring = new ChargeRing(this, k);
         ring.setColor(col);
-        root.addView(ring, new FrameLayout.LayoutParams(rs, rs, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        stage.addView(ring, new FrameLayout.LayoutParams(rs, rs, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         // ---- vân tay
         int fs = FpView.boxSize(k);
@@ -157,6 +174,7 @@ public class LockActivity extends Activity implements FpView.Listener {
         super.onNewIntent(intent);
         setIntent(intent);
         readIntent(intent);
+        applyTurnOn();
         if (calibBox != null) calibBox.setVisibility(calib ? View.VISIBLE : View.GONE);
         finishing = false;
         if (fp != null && fp.state() != FpView.SCAN) fp.setState(FpView.IDLE);
@@ -203,6 +221,18 @@ public class LockActivity extends Activity implements FpView.Listener {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        applyMode();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopAodHelpers();
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
         visible = false;
@@ -219,6 +249,8 @@ public class LockActivity extends Activity implements FpView.Listener {
     @Override
     protected void onDestroy() {
         h.removeCallbacksAndMessages(null);
+        stopAodHelpers();
+        modeAod = false;
         super.onDestroy();
     }
 
@@ -232,6 +264,11 @@ public class LockActivity extends Activity implements FpView.Listener {
         preview = i != null && i.getBooleanExtra(EXTRA_PREVIEW, false);
         calib = i != null && i.getBooleanExtra(EXTRA_CALIB, false);
         if (calib) preview = true;
+        aod = i != null && i.getBooleanExtra(EXTRA_AOD, false);
+        wake = aod || (i != null && i.getBooleanExtra(EXTRA_WAKE, false));
+        asleep = false;
+        near = false;
+        modeAod = aod && !preview;
     }
 
     // ------------------------------------------------------------------ cửa sổ
@@ -443,12 +480,136 @@ public class LockActivity extends Activity implements FpView.Listener {
     private void success() {
         if (finishing) return;
         finishing = true;
+        modeAod = false;
+        if (aod) {
+            aod = false;
+            applyMode();
+        }
         fp.ok();
         h.postDelayed(() -> {
             finish();
             overridePendingTransition(0, android.R.anim.fade_out);
         }, 420);
     }
+
+    // ------------------------------------------------------------------ AOD Dragon
+
+    /** Chỉ bật màn hình lên khi cần (AOD, hoặc bấm nút nguồn lúc đang ở AOD). */
+    @SuppressWarnings("deprecation")
+    private void applyTurnOn() {
+        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(wake);
+        else if (wake) getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+    }
+
+    /** Áp chế độ hiện tại: AOD (giữ màn hình bật, rất tối, chữ mờ) hoặc màn hình khoá thường. */
+    private void applyMode() {
+        if (stage == null) return;
+        Window w = getWindow();
+        WindowManager.LayoutParams lp = w.getAttributes();
+        if (aod && !asleep) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            lp.screenBrightness = aodBright;
+        } else {
+            w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            lp.screenBrightness = asleep ? 0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        }
+        w.setAttributes(lp);
+        float a = asleep ? 0f : aod ? .62f : 1f;
+        stage.animate().alpha(a).setDuration(250).start();
+        fp.animate().alpha(asleep ? 0f : aod ? .75f : 1f).setDuration(250).start();
+        if (!aod) {
+            stage.setTranslationX(0);
+            stage.setTranslationY(0);
+        }
+        stopAodHelpers();
+        if (aod && !asleep) startAodHelpers();
+        else if (aod && sm != null && !preview) {
+            // vẫn theo dõi cảm biến tiệm cận để bật lại khi rút điện thoại ra khỏi túi
+            android.hardware.Sensor px = sm.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY);
+            if (px != null) sm.registerListener(this, px, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        }
+    }
+
+    private void startAodHelpers() {
+        h.postDelayed(shiftRun, 60_000);
+        int min = Prefs.integer(this, Prefs.AOD_TIME, 0);
+        if (min > 0 && !preview) h.postDelayed(sleepRun, min * 60_000L);
+        if (sm != null) {
+            android.hardware.Sensor li = sm.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT);
+            if (li != null) sm.registerListener(this, li, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+            android.hardware.Sensor px = sm.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY);
+            if (px != null && !preview) sm.registerListener(this, px, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        }
+    }
+
+    private void stopAodHelpers() {
+        h.removeCallbacks(shiftRun);
+        h.removeCallbacks(sleepRun);
+        if (sm != null) sm.unregisterListener(this);
+    }
+
+    /** Dịch cụm giờ vài điểm ảnh mỗi phút để màn OLED không bị lưu ảnh. */
+    private void shiftPixels() {
+        if (!aod) return;
+        float m = 6 * k;
+        stage.animate().translationX((float) (Math.random() * 2 - 1) * m)
+                .translationY((float) (Math.random() * 2 - 1) * m).setDuration(1200).start();
+        h.postDelayed(shiftRun, 60_000);
+    }
+
+    /** Hết thời gian AOD hoặc điện thoại trong túi: để hệ thống tắt màn hình hẳn. */
+    private void goSleep() {
+        if (!aod || asleep) return;
+        asleep = true;
+        sleepIntended = true;
+        applyMode();
+    }
+
+    /** Chạm vào AOD (hoặc lấy điện thoại ra khỏi túi): sang màn hình khoá đầy đủ. */
+    private void wakeUp() {
+        sleepIntended = false;
+        asleep = false;
+        aod = false;
+        modeAod = false;
+        wake = false;
+        applyTurnOn();
+        applyMode();
+    }
+
+    @Override
+    public void onSensorChanged(android.hardware.SensorEvent e) {
+        int type = e.sensor.getType();
+        if (type == android.hardware.Sensor.TYPE_LIGHT) {
+            // tự chỉnh độ sáng AOD theo ánh sáng xung quanh
+            float lux = e.values[0];
+            float b = Math.max(.012f, Math.min(.4f, .012f + lux / 1500f));
+            if (Math.abs(b - aodBright) > .01f && aod && !asleep) {
+                aodBright = b;
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = b;
+                getWindow().setAttributes(lp);
+            }
+        } else if (type == android.hardware.Sensor.TYPE_PROXIMITY) {
+            boolean n = e.values[0] < Math.min(5f, e.sensor.getMaximumRange());
+            if (n == near) return;
+            near = n;
+            if (n) {
+                h.postDelayed(sleepRun, 1500);
+            } else {
+                h.removeCallbacks(sleepRun);
+                if (asleep) {
+                    // lấy ra khỏi túi trước khi màn hình kịp tắt: hiện lại AOD
+                    asleep = false;
+                    sleepIntended = false;
+                    applyMode();
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(android.hardware.Sensor s, int a) {}
 
     // ------------------------------------------------------------------ chỉnh vị trí vân tay
 

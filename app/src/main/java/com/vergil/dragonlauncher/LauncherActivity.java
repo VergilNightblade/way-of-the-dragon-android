@@ -113,7 +113,7 @@ public class LauncherActivity extends Activity {
         screenRx = new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
-                if (Prefs.bool(c, Prefs.LOCK, true)) showLock();
+                onScreenOff(c);
             }
         };
         IntentFilter sf = new IntentFilter(Intent.ACTION_SCREEN_OFF);
@@ -121,10 +121,38 @@ public class LauncherActivity extends Activity {
         else registerReceiver(screenRx, sf);
     }
 
-    private void showLock() {
+    /**
+     * Màn hình vừa tắt (nút nguồn hoặc hết giờ chờ). Khi Dragon là launcher mặc định:
+     * - bật AOD Dragon (màn hình tối, vẫn hiện giờ) thay cho AOD của Samsung;
+     * - đang ở AOD mà bấm nút nguồn → bật màn hình khoá Dragon;
+     * - AOD đã tự tắt (hết giờ / trong túi) → để màn hình tắt hẳn, dựng sẵn màn hình khoá.
+     */
+    private void onScreenOff(Context c) {
+        if (!Prefs.bool(c, Prefs.LOCK, true) || !HomeRole.isDefault(c)) return;
+        android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
+        if (am != null) {
+            int m = am.getMode();
+            // đang gọi điện: không che màn hình cuộc gọi
+            if (m == android.media.AudioManager.MODE_IN_CALL || m == android.media.AudioManager.MODE_IN_COMMUNICATION
+                    || m == android.media.AudioManager.MODE_RINGTONE) return;
+        }
+        boolean aodOn = Prefs.bool(c, Prefs.AOD, true);
+        if (LockActivity.sleepIntended) {
+            LockActivity.sleepIntended = false;
+            showLock(false, false);
+        } else if (LockActivity.modeAod) {
+            showLock(false, true);
+        } else {
+            showLock(aodOn, aodOn);
+        }
+    }
+
+    private void showLock(boolean aod, boolean wake) {
         try {
             Intent i = new Intent(this, LockActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            i.putExtra(LockActivity.EXTRA_AOD, aod);
+            i.putExtra(LockActivity.EXTRA_WAKE, wake);
             startActivity(i);
         } catch (Exception ignored) {
         }

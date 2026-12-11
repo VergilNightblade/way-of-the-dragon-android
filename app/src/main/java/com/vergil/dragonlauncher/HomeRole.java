@@ -90,4 +90,13 @@ final class HomeRole {
             }
         }
     }
+
+    /** Mở một trang cài đặt bất kỳ, kèm lời nhắc. */
+    static void openHomeSettingsRaw(Activity a, String action, String hint) {
+        Toast.makeText(a, hint, Toast.LENGTH_LONG).show();
+        try {
+            a.startActivity(new Intent(action));
+        } catch (Exception ignored) {
+        }
+    }
 }

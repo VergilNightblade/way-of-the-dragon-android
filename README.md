@@ -8,6 +8,7 @@ Launcher (màn hình chính) cho Android/Samsung, viết bằng Java thuần, kh
 - Nhấn giữ chỗ trống hoặc bấm ⋮ trong menu: Cài đặt (5 chủ đề, hình nền hệ thống, số cột, cỡ biểu tượng…).
 - Màn hình khoá Dragon (bản 1.1): nền đen, giờ 24h chữ điện tử, thứ + ngày dương, ngày âm (AL), thanh sáng chia khu vực, vòng năng lượng khi sạc (ngược chiều kim đồng hồ từ 12 giờ, tia sét ở giữa), vân tay đặt trùng cảm biến với hiệu ứng quét và nháy đỏ khi lỗi. Là lớp phủ lên màn hình khoá Samsung; mở khoá thật vẫn do hệ thống kiểm tra. Bật/tắt và chỉnh vị trí vân tay trong Cài đặt.
 - Thay launcher hiện tại (bản 1.2): lần đầu mở Dragon sẽ hỏi có muốn thay launcher đang dùng (vd. One UI Home) không, dùng hộp thoại chuẩn của Android. Trong Cài đặt → Hệ thống có thể thay hoặc quay lại launcher cũ bất cứ lúc nào.
+- AOD Dragon (bản 1.3): khi Dragon là launcher mặc định, tắt màn hình sẽ hiện AOD Dragon (giờ, ngày, vòng sạc, vân tay ở độ sáng rất thấp, tự chỉnh theo ánh sáng, dịch điểm ảnh mỗi phút chống lưu ảnh). Chạm để sang màn hình khoá Dragon; bấm nút nguồn lúc đang AOD cũng vậy. Úp vào túi hoặc hết thời gian AOD thì màn hình tắt hẳn. Không che màn hình cuộc gọi. Cần tắt Always On Display của Samsung.
 - Phông chữ điện tử: DSEG7/DSEG14 Classic của Keshikan, giấy phép SIL OFL 1.1 (app/src/main/assets/fonts/DSEG-LICENSE.txt).
 - Chỉ dùng 2 quyền thường: EXPAND_STATUS_BAR và REQUEST_DELETE_PACKAGES.
 
