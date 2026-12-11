@@ -1,0 +1,42 @@
+name: Build Dragon Launcher APK
+
+# Chỉ chạy trên nhánh "launcher". Không tạo Release, để không lẫn với
+# bản cập nhật của app Way of the Dragon (app đó đọc releases/latest).
+on:
+  push:
+    branches: [ launcher ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon assembleRelease
+      - name: Rename
+        run: cp app/build/outputs/apk/release/app-release.apk DragonLauncher.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DragonLauncher-apk
+          path: DragonLauncher.apk
+      - name: Publish APK (nhánh launcher-apk)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir /tmp/apkbr && cp DragonLauncher.apk /tmp/apkbr/ && cd /tmp/apkbr
+          git init -q -b launcher-apk && git add DragonLauncher.apk
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Dragon Launcher APK build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" launcher-apk
