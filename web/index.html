@@ -565,6 +565,14 @@ html.phone .gdlg{max-height:calc(100% - 110px)}
 .glist .mrow{border-top:0;border-bottom:1px solid var(--line)}
 .glist .mrow.ro{cursor:default;overflow:hidden;transition:opacity .6s ease,height .45s ease .25s,padding .45s ease .25s,border-width .45s ease .25s}
 .glist .mrow.ro .ck{display:inline-flex;align-items:center;justify-content:center}
+.glist{overflow-x:hidden}
+.glist .mrow.swr{position:relative;overflow:visible;touch-action:pan-y;will-change:transform}
+.glist .mrow.swr.leaving{overflow:hidden}
+.gdel{all:unset;position:absolute;right:-50px;top:50%;transform:translateY(-50%);visibility:hidden;opacity:0;width:40px;height:26px;display:grid;place-items:center;background:color-mix(in oklab,var(--t300) 16%,var(--surface));color:var(--t300);border:1.5px solid var(--t300);border-radius:8px;font:600 15px/1 var(--f-body);cursor:pointer;box-sizing:border-box;transition:background .15s,opacity .2s,visibility 0s linear .26s}
+.glist .mrow.drag .gdel,.glist .mrow.sw-open .gdel{visibility:visible;transition:background .15s,opacity .2s,visibility 0s}
+.glist .mrow.sw-open .gdel{opacity:1}
+.glist .mrow.drag .gdel{opacity:var(--p,0)}
+.gdel:hover,.gdel:active,.gdel:focus-visible{background:var(--t300);color:var(--bg)}
 .glist .mrow.ticked .ck{background:var(--good);border-color:var(--good);color:#fff}
 .glist .mrow.ticked .ti{text-decoration:line-through;color:var(--muted)}
 .glist .mrow.done.ro .ck{background:var(--good);border-color:var(--good);color:#fff}
@@ -881,15 +889,15 @@ function renderGrp(){
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
     const ro=openGrp==="all"||openGrp==="done", isD=openGrp==="done";
-    h+=`<li class="mrow ${t.status}${ro?" ro":""}" ${ro?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?(isD?`<button class="ck" type="button" data-undo="${esc(t.id)}" aria-label="Bỏ hoàn thành: ${esc(t.title)}">✓</button>`:`<button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Hoàn thành: ${esc(t.title)}"></button>`):(filter?`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`:`<span class="ck ro" aria-hidden="true">${t.status==="done"?"✓":""}</span>`)}
-      <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${grpLabel(t)}</span></li>`;
+    h+=`<li class="mrow ${t.status}${ro?" ro":""}${isD?" swr":""}" ${ro&&!isD?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?(isD?`<button class="ck" type="button" data-undo="${esc(t.id)}" aria-label="Bỏ hoàn thành: ${esc(t.title)}">✓</button>`:`<button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Hoàn thành: ${esc(t.title)}"></button>`):(filter?`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`:`<span class="ck ro" aria-hidden="true">${t.status==="done"?"✓":""}</span>`)}
+      <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${grpLabel(t)}</span>${isD?`<button class="gdel" type="button" data-gdel="${esc(t.id)}" tabindex="-1" aria-label="Xoá việc đã xong: ${esc(t.title)}">X</button>`:""}</li>`;
   }
-  $("gList").innerHTML=h;
+  swClose(); $("gList").innerHTML=h;
 }
 const grpLabel = t => t.status==="done"?"Xong" : t.status==="skip"?"Bỏ qua" : t.date>today()?"Chưa làm":"Đang làm";
 const fmtDM = d => { const x=pdate(d); return `${x.getDate()}/${x.getMonth()+1}`; };
 function openGroup(k){ openGrp=k; renderGrp(); $("gModal").hidden=false; $("gList").scrollTop=0; setTimeout(()=>$("gList").focus(),20); }
-function closeGroup(){ openGrp=null; $("gModal").hidden=true; }
+function closeGroup(){ swClose(); openGrp=null; $("gModal").hidden=true; }
 function renderTiles(){
   // Tiến độ: toàn bộ việc đang có (mọi ngày), không phụ thuộc ngày đang xem hay giờ hiện tại
   const g=groups(), act=g.all.filter(t=>t.status!=="skip"), plan=act.reduce((a,t)=>a+tMins(t),0), done=act.reduce((a,t)=>a+dMins(t),0), pct=plan?Math.round(done/plan*100):0;
@@ -1084,6 +1092,8 @@ function renderPage(){
 }
 /* ===== Bảng Mua sắm Cá nhân (không nằm trong danh sách việc) ===== */
 const SW=64; let swOpen=null, swDrag=null;
+const SWSEL="tr[data-id],li.mrow.swr[data-id]";   // dòng vuốt trái để hiện nút X: bảng nhập tay + danh sách "Đã xong"
+const onSw=(type,fn)=>{ for(const b of [...BODIES,$("gList")]) b.addEventListener(type,fn); };
 /* sắp xếp bảng mua sắm: Mã (A→Z, ô trống xuống cuối) → Ưu tiên (I→III, chưa chọn xuống cuối) → thứ tự thêm vào; món đã xong xuống cuối bảng */
 const shopCmp=(a,b)=>{ const ca=(a.code||"").trim(), cb=(b.code||"").trim();
   if(ca!==cb){ if(!ca) return 1; if(!cb) return -1; const c=ca.localeCompare(cb,"vi",{numeric:true,sensitivity:"base"}); if(c) return c; }
@@ -1173,14 +1183,14 @@ onBodies("change",e=>{
 onBodies("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá: bám ngón tay, có lực cản ở cuối, vuốt nhanh cũng mở/đóng */
 function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen.style.removeProperty("--p"); swOpen.classList.remove("sw-open"); swOpen=null; } }
-onBodies("pointerdown",e=>{
-  const tr=e.target.closest("tr[data-id]"); if(!tr||e.button>0) return;
+onSw("pointerdown",e=>{
+  const tr=e.target.closest(SWSEL); if(!tr||e.button>0) return;
   if(swOpen&&swOpen!==tr) swClose();
   const sc=tr.getBoundingClientRect().width/(tr.offsetWidth||1)||1;        // tỉ lệ px màn hình / px CSS (do zoom của app)
   swDrag={tr,x:e.clientX,y:e.clientY,base:swOpen===tr?-SW:0,on:false,id:e.pointerId,sc,v:swOpen===tr?-SW:0,lx:e.clientX,lt:performance.now(),vx:0,raf:0};
 });
 function swApply(d){ d.raf=0; d.tr.style.transform=`translate3d(${d.v}px,0,0)`; d.tr.style.setProperty("--p",String(Math.max(0,Math.min(1,-d.v/SW)))); }
-onBodies("pointermove",e=>{
+onSw("pointermove",e=>{
   const d=swDrag; if(!d||e.pointerId!==d.id) return; const rx=e.clientX-d.x, dy=e.clientY-d.y;
   if(!d.on){
     if(Math.abs(rx)<8||Math.abs(rx)<Math.abs(dy)*1.2){ if(Math.abs(dy)>10) swDrag=null; return; }
@@ -1200,7 +1210,7 @@ const swEnd=e=>{ const d=swDrag; swDrag=null; if(!d||!d.on) return; if(d.raf) ca
   if(open){ d.tr.style.transform=`translate3d(${-SW}px,0,0)`; d.tr.style.setProperty("--p","1"); swOpen=d.tr; d.tr.classList.add("sw-open"); }
   else { d.tr.style.transform=""; d.tr.style.removeProperty("--p"); d.tr.classList.remove("sw-open"); if(swOpen===d.tr) swOpen=null; }
   const stop=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; d.tr.addEventListener("click",stop,{capture:true,once:true}); setTimeout(()=>d.tr.removeEventListener("click",stop,true),350); };
-onBodies("pointerup",swEnd); onBodies("pointercancel",swEnd);
+onSw("pointerup",swEnd); onSw("pointercancel",swEnd);
 document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)) swClose(); },true);
 for(const m of Object.values(TBL)) $(m.box).addEventListener("focusout",()=>setTimeout(()=>{ if(swDrag||swOpen) return; if(!$(m.box).contains(document.activeElement)) renderShop(true); },80));
 
@@ -1335,6 +1345,11 @@ $("backBtn").addEventListener("click",()=>go(null));
 $("tiles").addEventListener("click",e=>{ const b=e.target.closest("[data-grp]"); if(b) openGroup(b.dataset.grp); });
 $("gModal").addEventListener("click",e=>{ if(e.target.id==="gModal") closeGroup(); });
 $("gList").addEventListener("click",e=>{
+  const gd=e.target.closest("[data-gdel]");
+  if(gd){ const li=gd.closest(".mrow"), t=tasks.get(gd.dataset.gdel); if(!t||!li||li.classList.contains("leaving")) return;
+    li.style.height=li.offsetHeight+"px"; void li.offsetHeight; li.classList.add("leaving");
+    setTimeout(()=>{ swClose(); for(const x of chainOf(t)) saveTask({...x,deleted:true}); },500);
+    return; }
   const dn=e.target.closest("[data-done],[data-undo]");
   if(dn){ const undo=!!dn.dataset.undo, li=dn.closest(".mrow"), t=tasks.get(dn.dataset.done||dn.dataset.undo); if(!t||li.classList.contains("leaving")) return;
     if(undo){ dn.textContent=""; li.classList.add("unticked"); } else { dn.textContent="✓"; li.classList.add("ticked"); }
