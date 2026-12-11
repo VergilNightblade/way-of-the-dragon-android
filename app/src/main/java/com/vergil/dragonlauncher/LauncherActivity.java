@@ -143,6 +143,13 @@ public class LauncherActivity extends Activity {
         super.onResume();
         applyAll();
         LockService.sync(this);
+        // máy không còn khoá Samsung mà đang ở trạng thái khoá (vd. bấm Home, khởi động lại): hiện khoá Dragon
+        android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
+        if (Prefs.bool(this, Prefs.LOCK, true) && Prefs.bool(this, Prefs.LOCKED, false) && !LockActivity.visible
+                && km != null && !km.isKeyguardSecure() && HomeRole.isDefault(this)) {
+            LockService.show(this, false, false);
+            return;
+        }
         if (!maybeOfferHome()) maybeAskOverlay();
     }
 

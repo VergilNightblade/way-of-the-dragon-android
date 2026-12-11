@@ -140,6 +140,8 @@ public class LockService extends Service {
                 return;
             }
         }
+        // từ lúc này máy được coi là đang khoá cho tới khi mở bằng màn hình khoá Dragon
+        Prefs.put(c, Prefs.LOCKED, true);
         boolean aodOn = Prefs.bool(c, Prefs.AOD, true);
         if (LockActivity.sleepIntended) {
             LockActivity.sleepIntended = false;

@@ -67,6 +67,10 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
     private int screenH, col, clockTop = -1;
     private boolean preview, calib, finishing, wasCharging, firstBattery = true;
     private boolean aod, wake, asleep, near, dismissPending;
+    private Typeface tf7, tf14;
+    private FrameLayout pinBox;
+    private TextView pinDots, pinMsg;
+    private final StringBuilder pin = new StringBuilder();
     private FrameLayout stage;
     private android.hardware.SensorManager sm;
     private float aodBright = .02f;
@@ -94,6 +98,8 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
 
         Typeface f7 = font("fonts/DSEG7Classic-Regular.ttf");
         Typeface f14 = font("fonts/DSEG14Classic-Regular.ttf");
+        tf7 = f7;
+        tf14 = f14;
 
         root = new FrameLayout(this) {
             @Override
@@ -181,6 +187,7 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
         if (calibBox != null) calibBox.setVisibility(calib ? View.VISIBLE : View.GONE);
         finishing = false;
         dismissPending = false;
+        hidePin();
         if (fp != null && fp.state() != FpView.SCAN) fp.setState(FpView.IDLE);
     }
 
@@ -241,6 +248,14 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
     @Override
     protected void onStop() {
         super.onStop();
+        // bấm Đa nhiệm / mở app khác khi đang khoá (máy không có khoá Samsung): mở lại màn hình khoá
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        if (guarding() && pm != null && pm.isInteractive()) {
+            Context app = getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (Prefs.bool(app, Prefs.LOCKED, false) && !visible) LockService.show(app, false, false);
+            }, 250);
+        }
         visible = false;
         if (rx != null) {
             try {
@@ -458,21 +473,39 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
 
     // ------------------------------------------------------------------ mở khoá
 
+    /** Máy còn khoá bảo mật của Samsung (vân tay / mã PIN)? */
+    private boolean samsungSecure() {
+        return km != null && km.isKeyguardSecure();
+    }
+
     /**
-     * Ngón tay vừa chạm biểu tượng: xin Samsung mở khoá NGAY (không chờ hết hiệu ứng quét),
-     * để cảm biến dưới màn hình đọc luôn ngón tay đang đặt sẵn.
+     * Ngón tay vừa chạm biểu tượng. Máy còn khoá Samsung: xin Samsung mở khoá NGAY để cảm biến
+     * đọc luôn ngón tay đang đặt sẵn. Máy không còn khoá Samsung: chờ quét xong (giữ đủ 0,9 s).
      */
     @Override
     public void onScanStart() {
         if (finishing || dismissPending) return;
         if (aod) wakeUp();
-        if (!preview && km != null && km.isKeyguardLocked()) requestUnlock();
+        if (!preview && samsungSecure() && km.isKeyguardLocked()) requestUnlock();
     }
 
     @Override
     public void onScanComplete() {
         if (finishing || dismissPending) return;
-        if (!preview && km != null && km.isKeyguardLocked()) requestUnlock();
+        if (preview) {
+            success();
+        } else if (samsungSecure() && km.isKeyguardLocked()) {
+            requestUnlock();
+        } else if (PinCode.enabled(this)) {
+            showPin();
+        } else {
+            unlockNoSecurity();
+        }
+    }
+
+    /** Không có khoá Samsung (Vuốt / Không có): gỡ màn hình vuốt của Samsung (nếu có) rồi vào máy. */
+    private void unlockNoSecurity() {
+        if (km != null && km.isKeyguardLocked()) requestUnlock();
         else success();
     }
 
@@ -480,6 +513,155 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
     public void onScanAbort() {
         // đang chờ Samsung xác thực thì để Samsung quyết định
         if (!dismissPending) fp.fail();
+    }
+
+    // ------------------------------------------------------------------ Mã Dragon
+
+    private void showPin() {
+        if (pinBox == null) buildPin();
+        pin.setLength(0);
+        paintPin();
+        pinMsg.setText("Nhập mã Dragon");
+        pinBox.setAlpha(0f);
+        pinBox.setVisibility(View.VISIBLE);
+        pinBox.animate().alpha(1f).setDuration(200).start();
+        fp.setState(FpView.IDLE);
+    }
+
+    private void hidePin() {
+        if (pinBox != null) pinBox.setVisibility(View.GONE);
+        pin.setLength(0);
+    }
+
+    private void buildPin() {
+        pinBox = new FrameLayout(this);
+        pinBox.setBackgroundColor(0xF2000000);
+        pinBox.setClickable(true);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        pinMsg = new TextView(this);
+        pinMsg.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pinMsg.setTextColor(col(.8f));
+        pinMsg.setTextSize(TypedValue.COMPLEX_UNIT_PX, 14 * k);
+        pinMsg.setGravity(Gravity.CENTER);
+        box.addView(pinMsg);
+        pinDots = new TextView(this);
+        pinDots.setTypeface(tf7);
+        pinDots.setTextColor(col);
+        pinDots.setTextSize(TypedValue.COMPLEX_UNIT_PX, 34 * k);
+        pinDots.setShadowLayer(10 * k, 0, 0, alpha(col, .55f));
+        pinDots.setGravity(Gravity.CENTER);
+        pinDots.setPadding(0, Math.round(18 * k), 0, Math.round(26 * k));
+        box.addView(pinDots);
+        String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "Huỷ", "0", "Xoá"};
+        int bs = Math.round(70 * k), gap = Math.round(12 * k);
+        for (int r = 0; r < 4; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER);
+            for (int cc = 0; cc < 3; cc++) {
+                String key = keys[r * 3 + cc];
+                TextView b = new TextView(this);
+                boolean digit = key.length() == 1;
+                b.setText(key);
+                b.setTypeface(digit ? tf7 : Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                b.setTextSize(TypedValue.COMPLEX_UNIT_PX, (digit ? 26 : 15) * k);
+                b.setTextColor(digit ? col : col(.7f));
+                b.setGravity(Gravity.CENTER);
+                if (digit) {
+                    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                    bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    bg.setStroke(Math.max(1, Math.round(1.2f * k)), alpha(col, .45f));
+                    bg.setColor(alpha(col, .06f));
+                    b.setBackground(bg);
+                }
+                b.setOnClickListener(v -> onPinKey(key, v));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(bs, bs);
+                lp.setMargins(gap, gap / 2, gap, gap / 2);
+                row.addView(b, lp);
+            }
+            box.addView(row);
+        }
+        pinBox.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        pinBox.setVisibility(View.GONE);
+        root.addView(pinBox, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private int col(float a) {
+        return alpha(col, a);
+    }
+
+    private void paintPin() {
+        int n = Math.max(PinCode.length(this), pin.length());
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n; i++) b.append(i < pin.length() ? '8' : '-');
+        pinDots.setText(b);
+    }
+
+    private void onPinKey(String key, View v) {
+        v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        int wait = PinCode.waitSeconds();
+        if (wait > 0) {
+            pinMsg.setText("Nhập sai nhiều lần · chờ " + wait + " giây");
+            return;
+        }
+        switch (key) {
+            case "Huỷ":
+                hidePin();
+                fp.fail();
+                return;
+            case "Xoá":
+                if (pin.length() > 0) pin.setLength(pin.length() - 1);
+                paintPin();
+                return;
+            default:
+                if (pin.length() >= 8) return;
+                pin.append(key);
+                paintPin();
+                if (pin.length() == PinCode.length(this)) {
+                    if (PinCode.check(this, pin.toString())) {
+                        hidePin();
+                        unlockNoSecurity();
+                    } else {
+                        pin.setLength(0);
+                        int w2 = PinCode.waitSeconds();
+                        pinMsg.setText(w2 > 0 ? "Sai 5 lần · chờ " + w2 + " giây" : "Sai mã, nhập lại");
+                        pinDots.animate().translationX(8 * k).setDuration(60).withEndAction(() ->
+                                pinDots.animate().translationX(-8 * k).setDuration(60).withEndAction(() ->
+                                        pinDots.animate().translationX(0).setDuration(60).start()).start()).start();
+                        pinDots.setTextColor(0xFFFF3344);
+                        h.postDelayed(() -> {
+                            pinDots.setTextColor(col);
+                            paintPin();
+                        }, 500);
+                        v.performHapticFeedback(Build.VERSION.SDK_INT >= 30
+                                ? android.view.HapticFeedbackConstants.REJECT : android.view.HapticFeedbackConstants.LONG_PRESS);
+                    }
+                }
+        }
+    }
+
+    // ------------------------------------------------------------------ chống thoát màn hình khoá
+
+    /** Đang khoá thật (không phải xem thử) mà máy không còn khoá Samsung: Dragon tự giữ khoá. */
+    private boolean guarding() {
+        return !preview && !finishing && Prefs.bool(this, Prefs.LOCKED, false) && !samsungSecure();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        // kéo thanh thông báo xuống khi đang khoá: thu lại
+        if (!has && guarding()) collapseShade();
+    }
+
+    @SuppressWarnings({"WrongConstant", "JavaReflectionMemberAccess"})
+    private void collapseShade() {
+        try {
+            Object sb = getSystemService("statusbar");
+            if (sb != null) sb.getClass().getMethod("collapsePanels").invoke(sb);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void requestUnlock() {
@@ -508,6 +690,8 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
     private void success() {
         if (finishing) return;
         finishing = true;
+        if (!preview) Prefs.put(this, Prefs.LOCKED, false);
+        hidePin();
         modeAod = false;
         if (aod) {
             aod = false;

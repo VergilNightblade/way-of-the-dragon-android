@@ -184,6 +184,17 @@ public class SettingsActivity extends Activity {
                         : "Màn hình khoá và AOD → Always On Display: Tắt",
                 v -> HomeRole.openHomeSettingsRaw(this, android.provider.Settings.ACTION_SETTINGS,
                         "Màn hình khoá và AOD → tắt Always On Display"));
+        android.app.KeyguardManager km = getSystemService(android.app.KeyguardManager.class);
+        boolean secure = km != null && km.isKeyguardSecure();
+        action(gk, secure ? "Khoá Samsung: đang bật (vân tay / PIN)" : "Khoá Samsung: Không có / Vuốt",
+                secure ? "Màn hình khoá Samsung sẽ thoáng hiện khi mở khoá. Muốn chỉ dùng Dragon: Màn hình khoá và AOD → Kiểu khoá màn hình → Không có."
+                        : "Dragon tự khoá máy. Nên đặt Mã Dragon bên dưới vì vân tay không còn được kiểm tra.",
+                v -> HomeRole.openHomeSettingsRaw(this, android.provider.Settings.ACTION_SECURITY_SETTINGS,
+                        "Màn hình khoá và AOD → Kiểu khoá màn hình"));
+        if (!secure) {
+            check(gk, PinCode.enabled(this), "Mã Dragon",
+                    "Chưa đặt: ai giữ biểu tượng vân tay cũng mở được máy. Bấm để đặt.", v -> pinDialog());
+        }
         action(gk, "Nhật ký màn hình khoá", "Xem lần tắt màn hình gần nhất Dragon đã làm gì", v -> showDiag());
 
         section(box, "Màn hình khoá");
@@ -319,6 +330,70 @@ public class SettingsActivity extends Activity {
                     android.net.Uri.parse("package:" + getPackageName())));
         } catch (Exception ignored) {
         }
+    }
+
+    /** Đặt / đổi / tắt Mã Dragon. Đổi hoặc tắt phải nhập mã cũ. */
+    private void pinDialog() {
+        if (PinCode.enabled(this)) {
+            askPin("Nhập mã Dragon hiện tại", cur -> {
+                if (!PinCode.check(this, cur)) {
+                    int w = PinCode.waitSeconds();
+                    toast(w > 0 ? "Sai 5 lần, chờ " + w + " giây" : "Sai mã");
+                    return;
+                }
+                new AlertDialog.Builder(this, dialogTheme())
+                        .setTitle("Mã Dragon")
+                        .setItems(new String[]{"Đổi mã", "Tắt mã"}, (d, which) -> {
+                            if (which == 0) newPin();
+                            else {
+                                PinCode.clear(this);
+                                toast("Đã tắt Mã Dragon");
+                                rebuild();
+                            }
+                        })
+                        .show();
+            });
+        } else {
+            newPin();
+        }
+    }
+
+    private void newPin() {
+        askPin("Mã Dragon mới (4–8 chữ số)", p1 -> {
+            if (p1.length() < 4 || p1.length() > 8) {
+                toast("Mã cần 4 đến 8 chữ số");
+                return;
+            }
+            askPin("Nhập lại mã mới", p2 -> {
+                if (!p1.equals(p2)) {
+                    toast("Hai lần nhập không khớp");
+                    return;
+                }
+                PinCode.set(this, p1);
+                toast("Đã đặt Mã Dragon");
+                rebuild();
+            });
+        });
+    }
+
+    private interface PinCb { void on(String pin); }
+
+    private void askPin(String title, PinCb cb) {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
+        e.setGravity(Gravity.CENTER);
+        e.setTextSize(22);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(dp(24), dp(8), dp(24), 0);
+        wrap.addView(e);
+        new AlertDialog.Builder(this, dialogTheme())
+                .setTitle(title)
+                .setView(wrap)
+                .setNegativeButton("Huỷ", null)
+                .setPositiveButton("Tiếp", (d, w) -> cb.on(e.getText().toString().trim()))
+                .show();
+        e.requestFocus();
     }
 
     private void showDiag() {
