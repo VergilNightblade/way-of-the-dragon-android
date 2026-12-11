@@ -104,9 +104,9 @@ public class PatternView extends View {
             cl.setStrokeCap(Paint.Cap.ROUND);
             cl.setColor((theme.pattern & 0x00FFFFFF) | ((theme.light ? 0x80 : 0x66) << 24));
             cl.setStrokeWidth(Math.max(1f, w * 0.0045f));
-            cloud(pc, cl, w * 0.80f, h * 0.10f, w * 0.060f);
-            cloud(pc, cl, w * 0.62f, h * 0.27f, w * 0.040f);
-            cloud(pc, cl, w * 0.18f, h * 0.43f, w * 0.032f);
+            cloud(pc, cl, w * 0.78f, h * 0.085f, w * 0.055f);
+            cloud(pc, cl, w * 0.80f, h * 0.36f, w * 0.040f);
+            cloud(pc, cl, w * 0.24f, h * 0.47f, w * 0.032f);
         }
         return b;
     }
