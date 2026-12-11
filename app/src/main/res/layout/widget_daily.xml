@@ -4,10 +4,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:paddingLeft="12dp"
-    android:paddingTop="10dp"
-    android:paddingRight="10dp"
-    android:paddingBottom="8dp">
+    android:paddingLeft="10dp"
+    android:paddingTop="8dp"
+    android:paddingRight="8dp"
+    android:paddingBottom="6dp">
 
     <LinearLayout
         android:id="@+id/hdr"
@@ -25,7 +25,7 @@
             android:maxLines="1"
             android:text="CÔNG VIỆC HÀNG NGÀY"
             android:textColor="#E0F2F1"
-            android:textSize="13sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
@@ -33,7 +33,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#7FA39E"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -45,12 +45,12 @@
         android:paddingBottom="4dp">
 
         <TextView
-            android:layout_width="34dp"
+            android:layout_width="32dp"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="STT"
             android:textColor="#7FA39E"
-            android:textSize="10sp" />
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="0dp"
@@ -59,15 +59,15 @@
             android:paddingLeft="4dp"
             android:text="Tên công việc"
             android:textColor="#7FA39E"
-            android:textSize="10sp" />
+            android:textSize="12sp" />
 
         <TextView
-            android:layout_width="64dp"
+            android:layout_width="60dp"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Trạng thái"
             android:textColor="#7FA39E"
-            android:textSize="10sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -96,6 +96,6 @@
             android:padding="12dp"
             android:text="Chưa có công việc hàng ngày.\nMở app để thêm."
             android:textColor="#7FA39E"
-            android:textSize="13sp" />
+            android:textSize="16sp" />
     </FrameLayout>
 </LinearLayout>

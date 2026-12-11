@@ -256,7 +256,25 @@ final class BgSync {
         return false;
     }
 
-    private static final Object LOCK = new Object();
+    static final Object LOCK = new Object();
+
+    /** Trang app ghi lại toàn bộ dữ liệu: với mỗi việc, nếu bản trên máy (vd. vừa tick từ widget) mới hơn thì giữ bản đó.
+     *  Trả về JSON đã trộn; renamed[0] = true nếu có bản trên máy mới hơn (trang cần nạp lại). */
+    static String keepNewer(Context c, String incoming, boolean[] newer) {
+        try {
+            Map<String, JSONObject> local = new HashMap<>();
+            for (JSONObject o : readLocal(c)) local.put(o.optString("id"), o);
+            JSONArray in = new JSONArray(incoming), out = new JSONArray();
+            for (int n = 0; n < in.length(); n++) {
+                JSONObject o = in.optJSONObject(n);
+                if (o == null) continue;
+                JSONObject l = local.get(o.optString("id"));
+                if (l != null && l.optLong("updatedAt", 0) > o.optLong("updatedAt", 0)) { o = l; newer[0] = true; }
+                out.put(o);
+            }
+            return out.toString();
+        } catch (Exception e) { return incoming; }
+    }
 
     // ---- widget "Công việc hàng ngày" ----
 

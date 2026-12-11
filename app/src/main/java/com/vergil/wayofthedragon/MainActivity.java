@@ -288,6 +288,7 @@ public class MainActivity extends Activity {
         ui.post(pollUpdate);
         BgSync.arm(getApplicationContext(), false);
         DailyWidget.refreshAll(getApplicationContext());
+        ui.postDelayed(MainActivity::notifyDataChanged, 400);      // nạp các thay đổi vừa làm từ widget/thông báo
         io.execute(() -> { try { BgSync.flushPendingAsync(getApplicationContext()); } catch (Exception ignored) { } });
     }
 
@@ -392,7 +393,11 @@ public class MainActivity extends Activity {
         public void writeData(final String json) {
             if (json == null) return;
             io.execute(() -> {
-                try { writeAtomic(json); } catch (Exception ignored) { }
+                try {
+                    boolean[] newer = {false};
+                    synchronized (BgSync.LOCK) { writeAtomic(BgSync.keepNewer(getApplicationContext(), json, newer)); }
+                    if (newer[0]) notifyDataChanged();      // có thay đổi mới hơn từ widget/thông báo: trang nạp lại
+                } catch (Exception ignored) { }
             });
         }
 

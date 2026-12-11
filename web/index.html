@@ -1364,6 +1364,16 @@ function tick(){
   if(m!==lastMin){ lastMin=m; if(today()!==lastDay){ if(viewDate===lastDay) viewDate=today(); lastDay=today(); } render(); }
 }
 
+/* chữ "Way of the Dragon" ở header: tự thu nhỏ cho đủ chỗ trên mọi kích thước màn hình */
+function fitBrand(){
+  const e=document.querySelector("#brand .b1"); if(!e) return; e.style.fontSize="";
+  let fs=parseFloat(getComputedStyle(e).fontSize)||15, g=0;
+  while(e.scrollWidth>e.clientWidth+0.5 && fs>8 && g++<40){ fs-=0.5; e.style.fontSize=fs+"px"; }
+}
+window.addEventListener("resize",fitBrand); window.addEventListener("orientationchange",()=>setTimeout(fitBrand,150));
+try{ document.fonts.ready.then(fitBrand); }catch(e){}
+setTimeout(fitBrand,0); setTimeout(fitBrand,600);
+
 /* ===== Nhắc việc (chỉ bản Android): báo trước 10 phút, rồi từ giờ bắt đầu hiện một thông báo
    KHÔNG gạt tắt được, có nút "Hoàn thành"; nó chỉ mất khi bấm nút đó hoặc chạm hạn chót (giờ kết thúc) ===== */
 const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=10;

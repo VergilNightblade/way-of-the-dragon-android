@@ -46,6 +46,9 @@ public class DailyWidgetService extends RemoteViewsService {
             rv.setInt(R.id.chk, "setBackgroundResource", done ? R.drawable.chk_on : R.drawable.chk_off);
             Intent fill = new Intent().putExtra("id", t.optString("id"));
             rv.setOnClickFillInIntent(R.id.row, fill);
+            rv.setOnClickFillInIntent(R.id.chk, fill);
+            rv.setOnClickFillInIntent(R.id.name, fill);
+            rv.setOnClickFillInIntent(R.id.stt, fill);
             return rv;
         }
 
