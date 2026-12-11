@@ -15,7 +15,7 @@ final class Prefs {
     static final String THEME = "theme", WALL = "wall", CLOCK = "clock", LUNAR = "lunar", H24 = "h24",
             NOTIF = "notif", COLS = "cols", ICON = "icon", LABELS = "labels",
             HOME = "home", DOCK = "dock", HIDDEN = "hidden",
-            LOCK = "lock", FPY = "fpy";
+            LOCK = "lock", FPY = "fpy", HOME_ASKED = "home_asked";
 
     static final int HOME_COLS = 4, HOME_ROWS = 5, DOCK_MAX = 5;
 

@@ -149,15 +149,17 @@ public class SettingsActivity extends Activity {
         // ---- Hệ thống
         section(box, "Hệ thống");
         LinearLayout g4 = group(box);
-        action(g4, "Đặt làm màn hình chính mặc định",
-                "Chọn \"Dragon Launcher\" trong Ứng dụng màn hình chính. Muốn quay lại One UI Home cũng chọn ở đây.",
-                v -> {
-                    try {
-                        startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
-                    } catch (Exception e) {
-                        startActivity(new Intent(Settings.ACTION_SETTINGS));
-                    }
-                });
+        if (HomeRole.isDefault(this)) {
+            action(g4, "Dragon Launcher đang là màn hình chính ✓",
+                    "Muốn quay lại One UI Home hay dùng launcher khác: bấm vào đây rồi chọn lại.",
+                    v -> HomeRole.openHomeSettings(this, "Chọn launcher muốn dùng (vd. One UI Home)"));
+        } else {
+            String cur = HomeRole.currentName(this);
+            action(g4, "Thay launcher hiện tại bằng Dragon",
+                    (cur != null ? "Đang dùng: " + cur + ". " : "")
+                            + "Bấm để đặt Dragon Launcher làm màn hình chính mặc định.",
+                    v -> HomeRole.request(this));
+        }
         action(g4, "Khôi phục bố cục mặc định", "Xếp lại màn hình chính và dock như lúc mới cài", v ->
                 new AlertDialog.Builder(this, dialogTheme())
                         .setTitle("Khôi phục bố cục?")
@@ -206,6 +208,20 @@ public class SettingsActivity extends Activity {
             if (th.light) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        rebuild();   // cập nhật trạng thái launcher mặc định khi quay lại từ trang hệ thống
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        HomeRole.onResult(this, req);
+        rebuild();
     }
 
     private int dialogTheme() {

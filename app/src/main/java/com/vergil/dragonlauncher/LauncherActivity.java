@@ -162,6 +162,7 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         applyAll();
+        maybeOfferHome();
     }
 
     @Override
@@ -682,6 +683,35 @@ public class LauncherActivity extends Activity {
 
     private void openSettings() {
         startActivity(new Intent(this, SettingsActivity.class));
+    }
+
+    // ------------------------------------------------------------------ thay launcher hiện tại
+
+    /** Lần đầu mở Dragon khi nó chưa là màn hình chính: hỏi có muốn thay launcher hiện tại không. */
+    private void maybeOfferHome() {
+        if (Prefs.bool(this, Prefs.HOME_ASKED, false) || HomeRole.isDefault(this)) return;
+        Prefs.put(this, Prefs.HOME_ASKED, true);
+        String cur = HomeRole.currentName(this);
+        root.postDelayed(() -> {
+            if (isFinishing()) return;
+            new android.app.AlertDialog.Builder(this, th.light
+                    ? android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+                    : android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Thay launcher hiện tại?")
+                    .setMessage((cur != null ? "Máy đang dùng " + cur + ". " : "")
+                            + "Đặt Dragon Launcher làm màn hình chính: bấm phím Home sẽ về Dragon. "
+                            + "Muốn quay lại launcher cũ lúc nào cũng được, trong Cài đặt của Dragon.")
+                    .setNegativeButton("Để sau", null)
+                    .setPositiveButton("Thay launcher", (d, w) -> HomeRole.request(this))
+                    .show();
+        }, 600);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        HomeRole.onResult(this, req);
     }
 
     private void toast(String s) {
