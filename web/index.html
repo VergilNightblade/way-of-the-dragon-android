@@ -585,8 +585,13 @@ html.phone .gdlg{max-height:calc(100% - 110px)}
 
 <script>
 "use strict";
-const SUBS = { canhan:"Công việc Cá nhân", giadinh:"Công việc Gia đình/Xã hội" };   // nhóm con của Việc Cá nhân
-const subOf = t => SUBS[t.sub] ? t.sub : "canhan";
+/* nhóm con (bảng riêng) của từng hạng mục: Việc Công ty có 3 nhóm, Việc Cá nhân có 2 nhóm */
+const SUBS_BY = {
+  work:{ chung:"Công việc Chung", phong:"Công việc Phòng", rieng:"Công việc Riêng" },
+  personal:{ canhan:"Công việc Cá nhân", giadinh:"Công việc Gia đình/Xã hội" } };
+const SUB_DEF = { work:"chung", personal:"canhan" };
+const subsOf = cat => SUBS_BY[cat] || null;
+const subOf = t => (SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]) ? t.sub : (SUB_DEF[t.cat]||"");
 const CATS = { work:{label:"Việc Công ty",v:"--c-work"}, study:{label:"Việc Học",v:"--c-study"}, personal:{label:"Việc Cá nhân",v:"--c-personal"} };
 let filter = null;   // hạng mục của trang đang mở, null = trang Tổng quan
 const SLUG = {work:"viec-cong-ty", study:"viec-hoc", personal:"viec-ca-nhan"};
@@ -615,7 +620,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(
 const today = () => dstr(new Date());
 const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"").slice(0,140),start:Math.max(0,Math.min(1439,+t.start|0)),
   end:Math.max(1,Math.min(1440,+t.end|0)),cat:CATS[t.cat]?t.cat:"personal",status:STATUS[t.status]?t.status:"todo",
-  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(t.cat==="personal"&&SUBS[t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0}:{})});
+  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0}:{})});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
 /* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
@@ -898,11 +903,11 @@ function renderList(){
     return h;
   };
   const ul=$("list");
-  if(filter==="personal"){   // trang Việc Cá nhân: 2 bảng việc theo nhóm (mua sắm có bảng riêng bên dưới)
+  if(filter && SUBS_BY[filter]){   // trang Việc Công ty (3 bảng) / Việc Cá nhân (2 bảng, mua sắm có bảng riêng bên dưới)
     ul.classList.add("grouped"); let h="";
-    for(const [k,name] of Object.entries(SUBS)){
+    for(const [k,name] of Object.entries(SUBS_BY[filter])){
       const arr=list.filter(t=>subOf(t)===k), done=arr.filter(t=>t.status==="done").length;
-      h+=`<li class="lgroup" style="--cat:var(${CATS.personal.v})"><div class="lghead"><i aria-hidden="true"></i><div class="lgname lgstatic">${name}</div><button type="button" class="lgplus" data-addsub="${k}" aria-label="Thêm việc vào ${name}" title="Thêm việc">+</button><span>${arr.length?`${done}/${arr.length} xong`:"0 việc"}</span></div>
+      h+=`<li class="lgroup" style="--cat:var(${CATS[filter].v})"><div class="lghead"><i aria-hidden="true"></i><div class="lgname lgstatic">${name}</div><button type="button" class="lgplus" data-addsub="${k}" aria-label="Thêm việc vào ${name}" title="Thêm việc">+</button><span>${arr.length?`${done}/${arr.length} xong`:"0 việc"}</span></div>
         <ul class="list" aria-label="${name}">${arr.length?rows(arr,false):`<li class="lgempty">Chưa có việc trong nhóm này.</li>`}</ul></li>`;
     }
     ul.innerHTML=h; return;
@@ -1119,8 +1124,10 @@ function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); rende
 /* hộp thoại */
 let editing=null, delArmed=false;
 $("fCatPick").innerHTML=Object.entries(CATS).map(([k,c])=>`<button type="button" role="radio" aria-checked="false" data-v="${k}" style="--cat:var(${c.v})"><i></i>${c.label}</button>`).join("");
-function setCat(k){ $("fCat").value=k; for(const b of $("fCatPick").children) b.setAttribute("aria-checked",String(b.dataset.v===k)); $("fSubWrap").hidden=k!=="personal"; }
-$("fSubPick").innerHTML=Object.entries(SUBS).map(([k,n])=>`<button type="button" role="radio" aria-checked="false" data-v="${k}" style="--cat:var(${CATS.personal.v})">${n}</button>`).join("");
+function setCat(k){ $("fCat").value=k; for(const b of $("fCatPick").children) b.setAttribute("aria-checked",String(b.dataset.v===k));
+  const subs=SUBS_BY[k]; $("fSubWrap").hidden=!subs;
+  $("fSubPick").innerHTML=subs?Object.entries(subs).map(([sk,n])=>`<button type="button" role="radio" aria-checked="false" data-v="${sk}" style="--cat:var(${CATS[k].v})">${n}</button>`).join(""):"";
+  if(subs) setSub(subs[$("fSub").value]?$("fSub").value:SUB_DEF[k]); }
 function setSub(k){ $("fSub").value=k; for(const b of $("fSubPick").children) b.setAttribute("aria-checked",String(b.dataset.v===k)); }
 $("fSubPick").addEventListener("click",e=>{ const b=e.target.closest("[data-v]"); if(b) setSub(b.dataset.v); });
 $("fCatPick").addEventListener("click",e=>{ const b=e.target.closest("[data-v]"); if(b) setCat(b.dataset.v); });
@@ -1154,7 +1161,7 @@ function openDlg(t,view){
   if(!isNew){ const ch=chainOf(editing); if(ch.length>1){ const f=ch[0], l=ch[ch.length-1];
     editing={...f}; editing.chain=ch.map(x=>x.id); sd=f.date; ed=l.date; $("fStart").value=hm(f.start); $("fEnd").value=l.end>=1440?"23:59":hm(l.end); $("fTitle").value=f.title; } }
   $("fSDate").value=sd; $("fEDate").value=ed; lastSDate=sd; spanHint();
-  setSub(subOf(editing)); setCat(editing.cat); $("fStatus").value=editing.status; $("fNote").value=editing.note||"";
+  $("fSub").value=subOf(editing); setCat(editing.cat); $("fStatus").value=editing.status; $("fNote").value=editing.note||"";
   $("fMore").hidden=isNew;
   $("fDel").hidden=isNew; $("fDel").textContent="Xoá"; delArmed=false; $("fErr").textContent="";
   $("modal").hidden=false;
@@ -1173,7 +1180,7 @@ $("dlg").addEventListener("submit",e=>{
   const s=toMin($("fStart").value), e0=toMin($("fEnd").value), en=e0===1439?1440:e0, days=dayDiff(sd,ed);
   if(days<0 || (days===0 && !(en>s))){ $("fErr").textContent="Thời điểm kết thúc phải sau thời điểm bắt đầu."; return; }
   if(days>13){ $("fErr").textContent="Một việc kéo dài tối đa 14 ngày."; return; }
-  const base={title,cat:$("fCat").value,sub:$("fCat").value==="personal"?$("fSub").value:undefined,status:$("fStatus").value,note:$("fNote").value.trim()};
+  const base={title,cat:$("fCat").value,sub:SUBS_BY[$("fCat").value]?$("fSub").value:undefined,status:$("fStatus").value,note:$("fNote").value.trim()};
   const old=editing.chain||[]; delete editing.chain;
   for(const id of old){ const x=tasks.get(id); if(x&&id!==editing.id) saveTask({...x,deleted:true}); }
   if(days===0){ delete editing.grp; Object.assign(editing,base,{date:sd,start:s,end:en}); saveTask(editing); closeDlg(); return; }
