@@ -77,6 +77,8 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        LockService.lastShown = android.os.SystemClock.elapsedRealtime();
+        Diag.log(this, "Màn hình khoá Dragon đã mở");
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         km = getSystemService(KeyguardManager.class);
@@ -174,6 +176,7 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
         super.onNewIntent(intent);
         setIntent(intent);
         readIntent(intent);
+        LockService.lastShown = android.os.SystemClock.elapsedRealtime();
         applyTurnOn();
         if (calibBox != null) calibBox.setVisibility(calib ? View.VISIBLE : View.GONE);
         finishing = false;
@@ -224,6 +227,8 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
     @Override
     protected void onResume() {
         super.onResume();
+        LockService.lastShown = android.os.SystemClock.elapsedRealtime();
+        cancelFsNotice();
         applyMode();
     }
 
@@ -513,6 +518,12 @@ public class LockActivity extends Activity implements FpView.Listener, android.h
             finish();
             overridePendingTransition(0, android.R.anim.fade_out);
         }, 420);
+    }
+
+    /** Gỡ thông báo toàn màn hình (nếu đã dùng nó để mở màn hình khoá). */
+    private void cancelFsNotice() {
+        android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+        if (nm != null) nm.cancel(LockService.FS_ID);
     }
 
     // ------------------------------------------------------------------ AOD Dragon

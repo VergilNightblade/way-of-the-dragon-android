@@ -143,16 +143,54 @@ public class SettingsActivity extends Activity {
         toggle(g2, "Hiện tên ứng dụng", null, Prefs.LABELS, true);
 
         // ---- Màn hình khoá
+        // ---- Kiểm tra: mọi điều kiện để Dragon thay màn hình khoá / AOD của One UI
+        section(box, "Thay màn hình khoá One UI: kiểm tra");
+        LinearLayout gk = group(box);
+        boolean isHome = HomeRole.isDefault(this);
+        check(gk, isHome, "Dragon là launcher mặc định", "Bấm để thay launcher", v -> HomeRole.request(this));
+        check(gk, LockService.canShow(this), "Quyền hiện trên ứng dụng khác",
+                "Cho phép Dragon tự mở màn hình khoá khi tắt màn hình", v -> LauncherActivity.openOverlaySettings(this));
+        check(gk, Diag.notifAllowed(this), "Quyền thông báo",
+                "Cần cho đường dự phòng: thông báo toàn màn hình (không kêu, không hiện nội dung)", v -> askNotif());
+        if (Build.VERSION.SDK_INT >= 34) {
+            check(gk, Diag.fullScreenAllowed(this), "Quyền thông báo toàn màn hình",
+                    "Cách ứng dụng báo thức hiện lên trên màn hình khoá", v -> {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    android.net.Uri.parse("package:" + getPackageName())));
+                        } catch (Exception e) {
+                            openAppSettings();
+                        }
+                    });
+        }
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        check(gk, pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()), "Pin: Không giới hạn",
+                "Để Samsung không tắt dịch vụ nền của Dragon", v -> {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    } catch (Exception e) {
+                        openAppSettings();
+                    }
+                });
+        check(gk, LockService.running, "Dịch vụ nền đang chạy",
+                isHome ? "Bấm để khởi động lại" : "Chỉ chạy khi Dragon là launcher mặc định", v -> {
+                    LockService.sync(this);
+                    getWindow().getDecorView().postDelayed(this::rebuild, 600);
+                });
+        Boolean sa = Diag.samsungAod(this);
+        check(gk, sa == null || !sa, "AOD của Samsung đã tắt",
+                sa == null ? "Không đọc được, hãy tự kiểm tra: Màn hình khoá và AOD → Always On Display: Tắt"
+                        : "Màn hình khoá và AOD → Always On Display: Tắt",
+                v -> HomeRole.openHomeSettingsRaw(this, android.provider.Settings.ACTION_SETTINGS,
+                        "Màn hình khoá và AOD → tắt Always On Display"));
+        action(gk, "Nhật ký màn hình khoá", "Xem lần tắt màn hình gần nhất Dragon đã làm gì", v -> showDiag());
+
         section(box, "Màn hình khoá");
         LinearLayout gl = group(box);
         toggle(gl, "Màn hình khoá Dragon",
                 "Thay màn hình khoá One UI khi Dragon là launcher mặc định: giờ điện tử, ngày dương/âm, vòng sạc, vân tay. Mở khoá thật vẫn do Samsung (vân tay, mã PIN) kiểm tra.",
                 Prefs.LOCK, true);
-        boolean ov = LockService.canShow(this);
-        action(gl, ov ? "Quyền tự hiện khi tắt màn hình ✓" : "Cấp quyền tự hiện khi tắt màn hình",
-                ov ? "Đã cho phép \"Hiện trên ứng dụng khác\"."
-                        : "Cần quyền \"Hiện trên ứng dụng khác\" để AOD và màn hình khoá Dragon tự bật. Bấm để cấp.",
-                v -> LauncherActivity.openOverlaySettings(this));
         toggle(gl, "AOD Dragon",
                 "Thay Always On Display của Samsung: tắt màn hình vẫn hiện giờ, ngày, vòng sạc ở độ sáng rất thấp. Chạm để bật màn hình khoá. Tốn pin hơn AOD gốc.",
                 Prefs.AOD, true);
@@ -249,6 +287,50 @@ public class SettingsActivity extends Activity {
             if (th.light) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
+    }
+
+    private void check(LinearLayout g, boolean ok, String title, String subtitle, View.OnClickListener l) {
+        action(g, (ok ? "✓  " : "✗  ") + title, ok ? null : subtitle, ok ? v -> {} : l);
+    }
+
+    private void askNotif() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 11);
+            return;
+        }
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (Exception e) {
+            openAppSettings();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        rebuild();
+    }
+
+    private void openAppSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void showDiag() {
+        List<String> l = Diag.lines(this);
+        StringBuilder b = new StringBuilder();
+        for (int i = l.size() - 1; i >= 0; i--) b.append(l.get(i)).append('\n');
+        if (b.length() == 0) b.append("Chưa có gì. Tắt màn hình rồi bật lại, sau đó mở lại mục này.");
+        new AlertDialog.Builder(this, dialogTheme())
+                .setTitle("Nhật ký (mới nhất ở trên)")
+                .setMessage(b.toString())
+                .setPositiveButton("Đóng", null)
+                .show();
     }
 
     @Override

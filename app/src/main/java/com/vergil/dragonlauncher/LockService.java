@@ -22,7 +22,11 @@ import android.provider.Settings;
  */
 public class LockService extends Service {
 
-    private static final String CH = "dragon_lock";
+    private static final String CH = "dragon_lock", CH_FS = "dragon_aod_fs";
+    static final int FS_ID = 2;
+    static volatile boolean running;
+    /** Thời điểm màn hình khoá Dragon được mở gần nhất (để biết lần mở thẳng có bị chặn không). */
+    static volatile long lastShown;
     private BroadcastReceiver rx;
 
     /** Bật dịch vụ nếu màn hình khoá Dragon đang bật và Dragon là launcher mặc định; ngược lại tắt. */
@@ -48,6 +52,8 @@ public class LockService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        running = true;
+        Diag.log(this, "Dịch vụ nền đã chạy");
         startFg();
         rx = new BroadcastReceiver() {
             @Override
@@ -70,6 +76,8 @@ public class LockService extends Service {
 
     @Override
     public void onDestroy() {
+        running = false;
+        Diag.log(this, "Dịch vụ nền dừng");
         if (rx != null) {
             try {
                 unregisterReceiver(rx);
@@ -117,13 +125,20 @@ public class LockService extends Service {
      * - AOD đã tự tắt (hết giờ / trong túi) → để màn hình tắt hẳn, dựng sẵn màn hình khoá.
      */
     static void onScreenOff(Context c) {
-        if (!Prefs.bool(c, Prefs.LOCK, true) || !HomeRole.isDefault(c)) return;
+        if (!Prefs.bool(c, Prefs.LOCK, true)) return;
+        if (!HomeRole.isDefault(c)) {
+            Diag.log(c, "Tắt màn hình: bỏ qua vì Dragon chưa là launcher mặc định");
+            return;
+        }
         AudioManager am = c.getSystemService(AudioManager.class);
         if (am != null) {
             int m = am.getMode();
             // đang gọi điện hoặc đổ chuông: không che màn hình cuộc gọi
             if (m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION
-                    || m == AudioManager.MODE_RINGTONE) return;
+                    || m == AudioManager.MODE_RINGTONE) {
+                Diag.log(c, "Tắt màn hình: bỏ qua vì đang gọi điện");
+                return;
+            }
         }
         boolean aodOn = Prefs.bool(c, Prefs.AOD, true);
         if (LockActivity.sleepIntended) {
@@ -137,13 +152,64 @@ public class LockService extends Service {
     }
 
     static void show(Context c, boolean aod, boolean wake) {
+        Intent i = intent(c, aod, wake);
+        long t = android.os.SystemClock.elapsedRealtime();
+        Diag.log(c, "Tắt màn hình → mở " + (aod ? "AOD" : "khoá") + (wake ? " (bật màn hình)" : "")
+                + (canShow(c) ? "" : " · CHƯA có quyền hiện trên app khác"));
         try {
-            Intent i = new Intent(c, LockActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-            i.putExtra(LockActivity.EXTRA_AOD, aod);
-            i.putExtra(LockActivity.EXTRA_WAKE, wake);
             c.startActivity(i);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Diag.log(c, "Mở thẳng lỗi: " + e.getClass().getSimpleName());
+        }
+        if (!wake) return;
+        // Android có thể chặn lặng lẽ: sau 700 ms vẫn chưa thấy màn hình khoá thì dùng thông báo
+        // toàn màn hình (cách ứng dụng báo thức / cuộc gọi hiện lên trên màn hình khoá).
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (lastShown >= t) return;
+            Diag.log(c, "Mở thẳng bị chặn → dùng thông báo toàn màn hình");
+            postFullScreen(c, aod, wake);
+        }, 700);
+    }
+
+    static Intent intent(Context c, boolean aod, boolean wake) {
+        Intent i = new Intent(c, LockActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        i.putExtra(LockActivity.EXTRA_AOD, aod);
+        i.putExtra(LockActivity.EXTRA_WAKE, wake);
+        return i;
+    }
+
+    private static void postFullScreen(Context c, boolean aod, boolean wake) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        if (!Diag.notifAllowed(c)) Diag.log(c, "  · Thông báo của Dragon đang bị tắt");
+        if (!Diag.fullScreenAllowed(c)) Diag.log(c, "  · CHƯA có quyền thông báo toàn màn hình");
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH_FS) == null) {
+            NotificationChannel ch = new NotificationChannel(CH_FS, "Bật AOD Dragon", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Dùng để bật AOD / màn hình khoá Dragon khi tắt màn hình. Không kêu, không rung.");
+            ch.setSound(null, null);
+            ch.enableVibration(false);
+            ch.setShowBadge(false);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
+            nm.createNotificationChannel(ch);
+        }
+        PendingIntent pi = PendingIntent.getActivity(c, 1, intent(c, aod, wake),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH_FS)
+                : new Notification.Builder(c);
+        b.setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentTitle("AOD Dragon")
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setPriority(Notification.PRIORITY_MAX)
+                .setVisibility(Notification.VISIBILITY_SECRET)
+                .setFullScreenIntent(pi, true)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setTimeoutAfter(10_000);
+        try {
+            nm.notify(FS_ID, b.build());
+        } catch (Exception e) {
+            Diag.log(c, "Thông báo toàn màn hình lỗi: " + e.getClass().getSimpleName());
         }
     }
 }

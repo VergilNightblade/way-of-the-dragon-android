@@ -704,6 +704,7 @@ public class LauncherActivity extends Activity {
                     .setMessage("Để AOD và màn hình khoá Dragon tự bật khi tắt màn hình, Android cần quyền "
                             + "\"Hiện trên ứng dụng khác\" cho Dragon Launcher. Dragon chỉ dùng quyền này để mở màn hình khoá của mình.")
                     .setNegativeButton("Để sau", null)
+                    .setNeutralButton("Danh sách kiểm tra", (d, w) -> openSettings())
                     .setPositiveButton("Cấp quyền", (d, w) -> openOverlaySettings(this))
                     .show();
         }, 700);
