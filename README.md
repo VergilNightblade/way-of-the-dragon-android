@@ -6,6 +6,8 @@ Launcher (màn hình chính) cho Android/Samsung, viết bằng Java thuần, kh
 - Vuốt lên: menu ứng dụng có ô tìm kiếm (gõ không dấu vẫn tìm được). Vuốt xuống: mở bảng thông báo.
 - Nhấn giữ ứng dụng: lối tắt của app, thêm vào màn hình chính/dock, ẩn, thông tin, gỡ cài đặt.
 - Nhấn giữ chỗ trống hoặc bấm ⋮ trong menu: Cài đặt (5 chủ đề, hình nền hệ thống, số cột, cỡ biểu tượng…).
+- Màn hình khoá Dragon (bản 1.1): nền đen, giờ 24h chữ điện tử, thứ + ngày dương, ngày âm (AL), thanh sáng chia khu vực, vòng năng lượng khi sạc (ngược chiều kim đồng hồ từ 12 giờ, tia sét ở giữa), vân tay đặt trùng cảm biến với hiệu ứng quét và nháy đỏ khi lỗi. Là lớp phủ lên màn hình khoá Samsung; mở khoá thật vẫn do hệ thống kiểm tra. Bật/tắt và chỉnh vị trí vân tay trong Cài đặt.
+- Phông chữ điện tử: DSEG7/DSEG14 Classic của Keshikan, giấy phép SIL OFL 1.1 (app/src/main/assets/fonts/DSEG-LICENSE.txt).
 - Chỉ dùng 2 quyền thường: EXPAND_STATUS_BAR và REQUEST_DELETE_PACKAGES.
 
 Build: GitHub Actions (`.github/workflows/launcher-build.yml`) trên nhánh `launcher`; APK nằm ở nhánh `launcher-apk`.

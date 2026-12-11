@@ -47,5 +47,18 @@
             android:label="@string/settings_name"
             android:screenOrientation="portrait"
             android:theme="@style/SettingsTheme" />
+
+        <!-- Màn hình khoá Dragon: lớp hiển thị phủ lên màn hình khoá của Samsung.
+             Mở khoá thật vẫn do hệ thống (vân tay / mã PIN) đảm nhiệm. -->
+        <activity
+            android:name=".LockActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:noHistory="false"
+            android:screenOrientation="portrait"
+            android:taskAffinity="com.vergil.dragonlauncher.lock"
+            android:theme="@style/LockTheme" />
     </application>
 </manifest>

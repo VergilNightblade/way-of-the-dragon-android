@@ -83,6 +83,7 @@ public class LauncherActivity extends Activity {
     private float progress;
     private ValueAnimator anim;
     private BroadcastReceiver timeRx;
+    private BroadcastReceiver screenRx;
     private final Runnable appsListener = this::onAppsChanged;
 
     // ------------------------------------------------------------------ vòng đời
@@ -107,6 +108,26 @@ public class LauncherActivity extends Activity {
         repo.addListener(appsListener);
         if (repo.isLoaded()) onAppsChanged();
         repo.load();
+
+        // Tắt màn hình → dựng sẵn màn hình khoá Dragon để khi bật lên là thấy ngay
+        screenRx = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                if (Prefs.bool(c, Prefs.LOCK, true)) showLock();
+            }
+        };
+        IntentFilter sf = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenRx, sf, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screenRx, sf);
+    }
+
+    private void showLock() {
+        try {
+            Intent i = new Intent(this, LockActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            startActivity(i);
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -146,6 +167,13 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onDestroy() {
         repo.removeListener(appsListener);
+        if (screenRx != null) {
+            try {
+                unregisterReceiver(screenRx);
+            } catch (Exception ignored) {
+            }
+            screenRx = null;
+        }
         super.onDestroy();
     }
 

@@ -120,6 +120,23 @@ public class SettingsActivity extends Activity {
         toggle(g2, "Vuốt xuống để mở thông báo", null, Prefs.NOTIF, true);
         toggle(g2, "Hiện tên ứng dụng", null, Prefs.LABELS, true);
 
+        // ---- Màn hình khoá
+        section(box, "Màn hình khoá");
+        LinearLayout gl = group(box);
+        toggle(gl, "Màn hình khoá Dragon",
+                "Hiện khi tắt màn hình: giờ điện tử, ngày dương/âm, vòng sạc, vân tay. Mở khoá thật vẫn do Samsung (vân tay, mã PIN) kiểm tra.",
+                Prefs.LOCK, true);
+        action(gl, "Xem thử màn hình khoá", "Nhấn giữ vân tay để thoát", v -> {
+            Intent i = new Intent(this, LockActivity.class);
+            i.putExtra(LockActivity.EXTRA_PREVIEW, true);
+            startActivity(i);
+        });
+        action(gl, "Chỉnh vị trí vân tay", "Dời biểu tượng ▲▼ cho trùng cảm biến dưới màn hình", v -> {
+            Intent i = new Intent(this, LockActivity.class);
+            i.putExtra(LockActivity.EXTRA_CALIB, true);
+            startActivity(i);
+        });
+
         // ---- Menu ứng dụng
         section(box, "Menu ứng dụng");
         LinearLayout g3 = group(box);
