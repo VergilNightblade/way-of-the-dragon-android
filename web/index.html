@@ -468,8 +468,6 @@ html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
 .dupd{padding:10px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .dupd[hidden]{display:none}
 .dupd .btn{width:100%;font-weight:600;border-radius:12px}
-.dclr{padding:8px 14px 4px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
-.dclr .btn{width:100%;border-radius:12px}.dclr .btn.arm{background:var(--bad);color:#fff;border-color:var(--bad)}.dclr .btn:disabled{opacity:.5}
 .dadd{padding:4px 10px 10px;border-top:1px solid var(--line);padding-top:10px}
 .dadd .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;border-radius:12px}
 .dadd .btn span{font-size:20px;line-height:1}
@@ -507,7 +505,6 @@ html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
 <nav class="drawer" id="drawer" aria-label="Hạng mục" aria-hidden="true">
   <div class="dlabel" id="dLabel">Hạng mục</div>
   <ul class="dnav" id="dnav"></ul>
-  <div class="dclr"><button class="btn" id="clrDone" type="button"></button><div class="dsmsg" id="clrMsg" role="status"></div></div>
   <div class="dadd"><button class="btn dark" id="addBtn" type="button"><span aria-hidden="true">+</span> Thêm việc<small id="addSub"></small></button></div>
   <div class="dupd" id="updBox" hidden>
     <button class="btn dark" id="updBtn" type="button">Cập nhật ngay</button>
@@ -1032,25 +1029,8 @@ function renderDrawer(){
   const item=(k,label,list,v)=>{ const nd=list.filter(t=>t.status==="done").length;
     return `<li><button type="button" class="ditem" data-dcat="${k}" aria-current="${filter===(k||null)}" style="--cat:${v}"><span class="bar"></span>
       <span class="nm">${label}<small>${list.length?`${nd} xong · ${fmtH(list.filter(t=>t.status!=="skip").reduce((a,t)=>a+t.end-t.start,0))} kế hoạch`:"Chưa có việc"}</small></span><span class="ct">${list.length}</span></button></li>`; };
-  renderClr();
   $("dnav").innerHTML = Object.entries(CATS).map(([k,c])=>item(k,c.label,all.filter(t=>t.cat===k),`var(${c.v})`)).join("");
 }
-/* xoá hẳn khỏi hệ thống những việc đã xong (trang đang mở; ở Tổng quan là tất cả). Bảng hàng ngày không tính vì chỉ tick theo ngày */
-const doneItems=()=>[...tasks.values()].filter(t=>!t.deleted&&!t.daily&&t.status==="done"&&(!filter||t.cat===filter));
-let clrArmed=false, clrT=0;
-function renderClr(){
-  const b=$("clrDone"); if(!b) return; const n=doneItems().length, sc=filter?CATS[filter].label:"tất cả hạng mục";
-  b.disabled=n===0; b.classList.toggle("arm",clrArmed&&n>0);
-  b.textContent = n===0 ? `Chưa có việc đã xong (${sc})` : clrArmed ? `Bấm lần nữa để xoá ${n} việc đã xong` : `Xoá ${n} việc đã xong · ${sc}`;
-}
-$("clrDone").addEventListener("click",()=>{
-  const list=doneItems(); if(!list.length||!ready) return;
-  if(!clrArmed){ clrArmed=true; renderClr(); clearTimeout(clrT); clrT=setTimeout(()=>{ clrArmed=false; renderClr(); },5000); return; }
-  clearTimeout(clrT); clrArmed=false; const now=Date.now();
-  for(const t of list){ store.save(clean({...t,deleted:true,updatedAt:now})); }
-  $("clrMsg").textContent=`Đã xoá ${list.length} việc đã xong.`; setTimeout(()=>{ $("clrMsg").textContent=""; },4000);
-  render(); try{ syncReminders(); }catch(e){}
-});
 const fmtD = ds => { const d=pdate(ds); return `${WD[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`; };
 function mrow(t,extra){
   return `<li class="mrow ${t.status}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
@@ -1294,7 +1274,7 @@ $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeDlg(); }
 function setDrawer(open,quiet){
   $("drawer").classList.toggle("open",open); $("drawer").setAttribute("aria-hidden",String(!open)); $("scrim").hidden=!open;
   $("menuBtn").setAttribute("aria-expanded",String(open));
-  if(open){ clrArmed=false; renderClr(); probeUpd(); }
+  if(open) probeUpd();
   if(open) setTimeout(()=>{ const c=$("dnav").querySelector('[aria-current="true"]')||$("dnav").querySelector("button"); c&&c.focus(); },60); else if(!quiet) $("menuBtn").focus();
 }
 $("authForm").addEventListener("submit",e=>{ e.preventDefault(); connectGH(); });
