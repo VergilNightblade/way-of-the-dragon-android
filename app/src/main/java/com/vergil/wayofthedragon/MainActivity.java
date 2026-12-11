@@ -287,6 +287,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(pollUpdate);
         ui.post(pollUpdate);
         BgSync.arm(getApplicationContext(), false);
+        DailyWidget.refreshAll(getApplicationContext());
         io.execute(() -> { try { BgSync.flushPendingAsync(getApplicationContext()); } catch (Exception ignored) { } });
     }
 
@@ -365,6 +366,7 @@ public class MainActivity extends Activity {
             o.getFD().sync();
         }
         if (!tmp.renameTo(dataFile())) throw new Exception("rename failed");
+        DailyWidget.refreshAll(getApplicationContext());                       // widget "Công việc hàng ngày" theo dữ liệu mới
     }
 
     /** Các hàm mà trang app gọi qua window.AndroidApp */

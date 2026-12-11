@@ -1,0 +1,104 @@
+package com.vergil.wayofthedragon;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.widget.RemoteViews;
+
+import org.json.JSONObject;
+
+import java.util.Calendar;
+import java.util.List;
+
+/** Widget màn hình chính: bảng "Công việc hàng ngày" (STT – Tên công việc – Trạng thái). Bấm một dòng để đánh dấu xong hôm nay. */
+public class DailyWidget extends AppWidgetProvider {
+    static final String ACT_TOGGLE = "com.vergil.wayofthedragon.DAILY_TOGGLE";
+    static final String ACT_REFRESH = "com.vergil.wayofthedragon.DAILY_REFRESH";
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) draw(c, m, id);
+        m.notifyAppWidgetViewDataChanged(ids, R.id.list);
+        scheduleMidnight(c);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) {
+        draw(c, m, id);
+        m.notifyAppWidgetViewDataChanged(id, R.id.list);
+    }
+
+    @Override
+    public void onReceive(final Context c, Intent i) {
+        String a = i.getAction();
+        if (ACT_TOGGLE.equals(a)) {
+            final String tid = i.getStringExtra("id");
+            if (tid == null || tid.isEmpty()) return;
+            final PendingResult pr = goAsync();
+            final Context app = c.getApplicationContext();
+            new Thread(() -> {
+                try {
+                    BgSync.toggleDaily(app, tid);          // lưu trên máy trước, widget đổi ngay
+                    refreshAll(app);
+                    BgSync.flushPendingAsync(app);          // rồi mới đẩy lên GitHub (có thể mất vài giây)
+                } finally { pr.finish(); }
+            }).start();
+            return;
+        }
+        if (ACT_REFRESH.equals(a)) { refreshAll(c); scheduleMidnight(c); return; }
+        super.onReceive(c, i);
+    }
+
+    /** Vẽ lại mọi widget đang đặt trên màn hình (gọi khi dữ liệu đổi hoặc sang ngày mới). */
+    static void refreshAll(Context c) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, DailyWidget.class));
+            if (ids == null || ids.length == 0) return;
+            for (int id : ids) draw(c, m, id);
+            m.notifyAppWidgetViewDataChanged(ids, R.id.list);
+        } catch (Exception ignored) { }
+    }
+
+    private static void draw(Context c, AppWidgetManager m, int id) {
+        RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_daily);
+        List<JSONObject> items = BgSync.dailyItems(c);
+        String today = BgSync.today();
+        int done = 0;
+        for (JSONObject o : items) if (today.equals(o.optString("doneOn"))) done++;
+        rv.setTextViewText(R.id.cnt, items.isEmpty() ? "" : done + "/" + items.size() + " xong");
+
+        Intent svc = new Intent(c, DailyWidgetService.class);
+        svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
+        rv.setRemoteAdapter(R.id.list, svc);
+        rv.setEmptyView(R.id.list, R.id.empty);
+
+        Intent tpl = new Intent(c, DailyWidget.class).setAction(ACT_TOGGLE);
+        int mut = android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
+        rv.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, 1, tpl, PendingIntent.FLAG_UPDATE_CURRENT | mut));
+
+        Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent po = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        rv.setOnClickPendingIntent(R.id.hdr, po);
+        rv.setOnClickPendingIntent(R.id.empty, po);
+        m.updateAppWidget(id, rv);
+    }
+
+    /** Hẹn vẽ lại ngay sau nửa đêm để các ô tick tự về chưa xong khi sang ngày mới. */
+    static void scheduleMidnight(Context c) {
+        try {
+            Calendar t = Calendar.getInstance();
+            t.add(Calendar.DAY_OF_YEAR, 1);
+            t.set(Calendar.HOUR_OF_DAY, 0); t.set(Calendar.MINUTE, 0); t.set(Calendar.SECOND, 5); t.set(Calendar.MILLISECOND, 0);
+            PendingIntent pi = PendingIntent.getBroadcast(c, 7, new Intent(c, DailyWidget.class).setAction(ACT_REFRESH),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).set(AlarmManager.RTC, t.getTimeInMillis(), pi);
+        } catch (Exception ignored) { }
+    }
+}

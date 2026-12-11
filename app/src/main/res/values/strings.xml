@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Way of the Dragon</string>
+    <string name="widget_desc">Công việc hàng ngày: bấm để đánh dấu xong, tự đặt lại mỗi ngày mới</string>
 </resources>

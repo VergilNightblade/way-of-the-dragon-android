@@ -258,6 +258,51 @@ final class BgSync {
 
     private static final Object LOCK = new Object();
 
+    // ---- widget "Công việc hàng ngày" ----
+
+    /** Ngày hôm nay dạng yyyy-MM-dd theo giờ máy (giống today() của trang app). */
+    static String today() {
+        Calendar k = Calendar.getInstance();
+        return String.format(java.util.Locale.US, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
+    }
+
+    private static boolean truthy(Object v) {
+        if (v instanceof Boolean) return (Boolean) v;
+        if (v instanceof Number) return ((Number) v).intValue() != 0;
+        return false;
+    }
+
+    /** Các dòng của bảng "Công việc hàng ngày" theo thứ tự thêm vào. */
+    static List<JSONObject> dailyItems(Context c) {
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject o : readLocal(c)) {
+            if (truthy(o.opt("shop")) && truthy(o.opt("daily")) && !o.optBoolean("deleted", false)) out.add(o);
+        }
+        Collections.sort(out, (a, b) -> Long.compare(a.optLong("ord", 0), b.optLong("ord", 0)));
+        return out;
+    }
+
+    /** Bấm một dòng ở widget: đảo trạng thái xong của hôm nay (chỉ lưu trên máy + đánh dấu chờ đẩy lên GitHub). */
+    static void toggleDaily(Context c, String id) {
+        synchronized (LOCK) {
+            try {
+                List<JSONObject> all = readLocal(c);
+                JSONObject t = null;
+                for (JSONObject o : all) if (id.equals(o.optString("id"))) t = o;
+                if (t == null) return;
+                String td = today();
+                t.put("doneOn", td.equals(t.optString("doneOn")) ? "" : td);
+                t.put("updatedAt", System.currentTimeMillis());
+                writeLocal(c, all);
+                SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                java.util.Set<String> pend = new java.util.HashSet<>(sp.getStringSet("pending", new java.util.HashSet<String>()));
+                pend.add(id);
+                sp.edit().putStringSet("pending", pend).apply();
+                MainActivity.notifyDataChanged();                       // app đang mở: nạp lại ngay
+            } catch (Exception ignored) { }
+        }
+    }
+
     /** Đánh dấu xong cả chuỗi đoạn của việc, gỡ thông báo, đặt lại nhắc và đẩy lên GitHub. */
     static void complete(Context c, String tid) {
         ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel((tid + ":s").hashCode());
