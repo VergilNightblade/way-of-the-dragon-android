@@ -918,8 +918,8 @@ function renderTiles(){
 /* danh sách */
 function renderList(){
   const all=dayTasks(viewDate), list=filter?all.filter(t=>t.cat===filter):all, isToday=viewDate===today(), nm=nowMin();
-  if(filter && filter!=="personal" && all.length && !list.length){ $("list").innerHTML=`<li class="empty">Chưa có ${CATS[filter].label.toLowerCase()} trong ngày này.</li>`; return; }
-  if(!list.length && filter!=="personal"){
+  if(filter && !SUBS_BY[filter] && all.length && !list.length){ $("list").innerHTML=`<li class="empty">Chưa có ${CATS[filter].label.toLowerCase()} trong ngày này.</li>`; return; }
+  if(!list.length && !SUBS_BY[filter]){
     $("list").innerHTML=`<li class="empty">Chưa có việc nào trong ngày này.</li>`;
     return;
   }
