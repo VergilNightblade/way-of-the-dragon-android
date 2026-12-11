@@ -317,6 +317,9 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .shtab tr.fade{opacity:0}
 .shtab .add td{border-bottom:0}
 .shtab .plus{all:unset;cursor:pointer;width:26px;height:26px;border-radius:8px;border:1.5px dashed var(--t300);color:var(--t300);display:inline-grid;place-items:center;font-size:18px;line-height:1}
+.shtab.st5 .c3{width:auto}
+html.desk .shtab.st5 .c3{width:auto}
+.shtab.st5 th:nth-child(4),.shtab.st5 td:nth-child(4){text-align:center}
 .shtab .plus:hover,.shtab .plus:focus-visible{background:color-mix(in oklab,var(--t300) 18%,transparent)}
 .lgplus{all:unset;box-sizing:border-box;cursor:pointer;color:var(--accent);font:500 26px/1 var(--f-body);padding:0 8px;margin:-5px 0;display:inline-flex;align-items:center}
 .lgplus:hover,.lgplus:focus-visible{color:var(--t100)}
@@ -368,6 +371,12 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
     <div class="shwrap"><table class="shtab"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"></colgroup>
       <thead><tr><th>STT</th><th>Mã</th><th>Tên hàng hóa</th><th>Giá dự kiến (VNĐ)</th><th>Ưu tiên</th><th>Tình trạng</th></tr></thead>
       <tbody id="shopBody"></tbody></table></div>
+  </div>
+  <div class="shop" id="studyBox" hidden style="--cat:var(--c-study)">
+    <div class="shead"><i aria-hidden="true"></i><h3>Học Cá nhân</h3><span id="studyCnt"></span></div>
+    <div class="shwrap"><table class="shtab st5"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c5"><col class="c6"></colgroup>
+      <thead><tr><th>STT</th><th>Mã</th><th>Nội dung học</th><th>Ưu tiên</th><th>Tình trạng</th></tr></thead>
+      <tbody id="studyBody"></tbody></table></div>
   </div>
 </section>
 
@@ -588,8 +597,9 @@ html.phone .gdlg{max-height:calc(100% - 110px)}
 /* nhóm con (bảng riêng) của từng hạng mục: Việc Công ty có 3 nhóm, Việc Cá nhân có 2 nhóm */
 const SUBS_BY = {
   work:{ chung:"Công việc Chung", phong:"Công việc Phòng", rieng:"Công việc Riêng" },
-  personal:{ canhan:"Công việc Cá nhân", giadinh:"Công việc Gia đình/Xã hội" } };
-const SUB_DEF = { work:"chung", personal:"canhan" };
+  personal:{ canhan:"Công việc Cá nhân", giadinh:"Công việc Gia đình/Xã hội" },
+  study:{ chinhquy:"Học Chính quy" } };      // "Học Cá nhân" là bảng riêng (như bảng mua sắm), không nằm trong danh sách việc theo giờ
+const SUB_DEF = { work:"chung", personal:"canhan", study:"chinhquy" };
 const subsOf = cat => SUBS_BY[cat] || null;
 const subOf = t => (SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]) ? t.sub : (SUB_DEF[t.cat]||"");
 const CATS = { work:{label:"Việc Công ty",v:"--c-work"}, study:{label:"Việc Học",v:"--c-study"}, personal:{label:"Việc Cá nhân",v:"--c-personal"} };
@@ -1038,15 +1048,31 @@ const SW=64; let swOpen=null, swDrag=null;
 const shopCmp=(a,b)=>{ const ca=(a.code||"").trim(), cb=(b.code||"").trim();
   if(ca!==cb){ if(!ca) return 1; if(!cb) return -1; const c=ca.localeCompare(cb,"vi",{numeric:true,sensitivity:"base"}); if(c) return c; }
   const pa=a.prio||9, pb=b.prio||9; if(pa!==pb) return pa-pb; return (a.ord||0)-(b.ord||0); };
-const shopItems=()=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.deleted); return [...a.filter(t=>t.status!=="done").sort(shopCmp),...a.filter(t=>t.status==="done").sort(shopCmp)]; };
+const shopItems=(cat="personal")=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.deleted&&t.cat===cat); return [...a.filter(t=>t.status!=="done").sort(shopCmp),...a.filter(t=>t.status==="done").sort(shopCmp)]; };
 const PRIO=["","I","II","III"];
 const fmtPrice=n=>n>0?Math.round(n).toLocaleString("en-US"):"";
-function shopCount(){ const a=shopItems(), d=a.filter(t=>t.status==="done").length; $("shopCnt").textContent=a.length?`${d}/${a.length} xong`:"0 món"; }
-function renderShop(force){
-  const box=$("shopBox"); box.hidden=filter!=="personal"; if(box.hidden) return;
+/* hai bảng nhập tay cùng kiểu: Mua sắm Cá nhân (trang Việc Cá nhân) và Học Cá nhân (trang Việc Học) */
+const TBL={ personal:{box:"shopBox",body:"shopBody",cnt:"shopCnt",unit:"món"}, study:{box:"studyBox",body:"studyBody",cnt:"studyCnt",unit:"mục"} };
+const BODIES=Object.values(TBL).map(m=>$(m.body));
+const onBodies=(type,fn)=>{ for(const b of BODIES) b.addEventListener(type,fn); };
+function shopCount(){ for(const [c,m] of Object.entries(TBL)){ const a=shopItems(c), d=a.filter(t=>t.status==="done").length; $(m.cnt).textContent=a.length?`${d}/${a.length} xong`:`0 ${m.unit}`; } }
+function renderShop(force){ for(const c of Object.keys(TBL)) renderBox(c,force); }
+function renderBox(cat,force){
+  const m=TBL[cat], box=$(m.box); box.hidden=filter!==cat; if(box.hidden) return;
   if(!force && swOpen) return;
   if(!force && box.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
-  const a=shopItems();
+  const a=shopItems(cat);
+  if(cat==="study"){
+    $(m.body).innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${t.status==="done"?"done":""}">
+    <td><span class="n">${i+1}</span></td>
+    <td><input class="cd" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" data-f="code" value="${esc(t.code||"")}" placeholder="—" aria-label="Mã"></td>
+    <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Nội dung học" placeholder="Nội dung học">${esc(t.title)}</textarea></td>
+    <td><select class="pri p${t.prio||0}" data-f="prio" aria-label="Ưu tiên (I là cao nhất)">${PRIO.map((l,v)=>`<option value="${v}"${(t.prio||0)===v?" selected":""}>${l||"—"}</option>`).join("")}</select></td>
+    <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành">${t.status==="done"?"✓":""}</button><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
+    +`<tr class="add"><td><button class="plus" type="button" id="studyAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="4"></td></tr>`;
+    swClose(); for(const ta of $(m.body).querySelectorAll("textarea")) fitTa(ta);
+    shopCount(); return;
+  }
   $("shopBody").innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${t.status==="done"?"done":""}">
     <td><span class="n">${i+1}</span></td>
     <td><input class="cd" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" data-f="code" value="${esc(t.code||"")}" placeholder="—" aria-label="Mã"></td>
@@ -1061,41 +1087,41 @@ function renderShop(force){
 const fitTa=ta=>{ ta.style.height="auto"; ta.style.height=ta.scrollHeight+"px"; };
 function saveShop(t){ t.updatedAt=Date.now(); store.save(clean(t)); shopCount(); }
 const shopRow=e=>{ const tr=e.target.closest("tr[data-id]"); return tr?{tr,t:tasks.get(tr.dataset.id)}:{}; };
-$("shopBody").addEventListener("click",e=>{
-  if(e.target.closest("#shopAdd")){
-    if(!ready) return; const id=uid();
-    saveShop({id,date:"",title:"",start:0,end:1,cat:"personal",sub:"canhan",status:"todo",note:"",shop:1,price:0,ord:Date.now(),code:"",prio:0});
-    renderShop(true); const ta=$("shopBody").querySelector(`tr[data-id="${id}"] textarea`); if(ta) ta.focus(); return;
+onBodies("click",e=>{
+  if(e.target.closest("#shopAdd,#studyAdd")){
+    if(!ready) return; const id=uid(), cat=e.currentTarget.id==="studyBody"?"study":"personal";
+    saveShop({id,date:"",title:"",start:0,end:1,cat,...(cat==="personal"?{sub:"canhan"}:{}),status:"todo",note:"",shop:1,price:0,ord:Date.now(),code:"",prio:0});
+    renderShop(true); const ta=e.currentTarget.querySelector(`tr[data-id="${id}"] textarea`); if(ta) ta.focus(); return;
   }
   const {tr,t}=shopRow(e); if(!t) return; const f=e.target.closest("[data-f]")?.dataset.f;
   if(f==="del"){ swClose(); saveShop({...t,deleted:true}); renderShop(true); return; }
   if(f==="ck"){ const done=t.status!=="done"; saveShop({...t,status:done?"done":"todo"}); tr.classList.toggle("done",done); tr.classList.add("fade"); setTimeout(()=>renderShop(true),320); }
 
 });
-$("shopBody").addEventListener("input",e=>{
+onBodies("input",e=>{
   const f=e.target.dataset.f;
   if(f==="title"){ e.target.value=e.target.value.replace(/\n/g," "); fitTa(e.target); }
   if(f==="price"){ const el=e.target, pos=el.selectionStart, before=el.value.slice(0,pos).replace(/\D/g,"").length, digits=el.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,12);
     el.value=digits?(+digits).toLocaleString("en-US"):""; let c=0,i=0; while(i<el.value.length&&c<before){ if(/\d/.test(el.value[i])) c++; i++; } el.setSelectionRange(i,i); }
 });
-$("shopBody").addEventListener("change",e=>{
+onBodies("change",e=>{
   const {t}=shopRow(e); if(!t) return; const f=e.target.dataset.f; if(!f) return;
   if(f==="title") saveShop({...t,title:e.target.value.trim()});
   if(f==="price") saveShop({...t,price:+e.target.value.replace(/\D/g,"")||0});
   if(f==="code") saveShop({...t,code:e.target.value.trim()});          // xếp lại khi rời khỏi ô (tránh dòng nhảy đi khi đang gõ)
   if(f==="prio"){ saveShop({...t,prio:+e.target.value||0}); renderShop(true); }
 });
-$("shopBody").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
+onBodies("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá: bám ngón tay, có lực cản ở cuối, vuốt nhanh cũng mở/đóng */
 function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen.style.removeProperty("--p"); swOpen.classList.remove("sw-open"); swOpen=null; } }
-$("shopBody").addEventListener("pointerdown",e=>{
+onBodies("pointerdown",e=>{
   const tr=e.target.closest("tr[data-id]"); if(!tr||e.button>0) return;
   if(swOpen&&swOpen!==tr) swClose();
   const sc=tr.getBoundingClientRect().width/(tr.offsetWidth||1)||1;        // tỉ lệ px màn hình / px CSS (do zoom của app)
   swDrag={tr,x:e.clientX,y:e.clientY,base:swOpen===tr?-SW:0,on:false,id:e.pointerId,sc,v:swOpen===tr?-SW:0,lx:e.clientX,lt:performance.now(),vx:0,raf:0};
 });
 function swApply(d){ d.raf=0; d.tr.style.transform=`translate3d(${d.v}px,0,0)`; d.tr.style.setProperty("--p",String(Math.max(0,Math.min(1,-d.v/SW)))); }
-$("shopBody").addEventListener("pointermove",e=>{
+onBodies("pointermove",e=>{
   const d=swDrag; if(!d||e.pointerId!==d.id) return; const rx=e.clientX-d.x, dy=e.clientY-d.y;
   if(!d.on){
     if(Math.abs(rx)<8||Math.abs(rx)<Math.abs(dy)*1.2){ if(Math.abs(dy)>10) swDrag=null; return; }
@@ -1115,9 +1141,9 @@ const swEnd=e=>{ const d=swDrag; swDrag=null; if(!d||!d.on) return; if(d.raf) ca
   if(open){ d.tr.style.transform=`translate3d(${-SW}px,0,0)`; d.tr.style.setProperty("--p","1"); swOpen=d.tr; d.tr.classList.add("sw-open"); }
   else { d.tr.style.transform=""; d.tr.style.removeProperty("--p"); d.tr.classList.remove("sw-open"); if(swOpen===d.tr) swOpen=null; }
   const stop=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; d.tr.addEventListener("click",stop,{capture:true,once:true}); setTimeout(()=>d.tr.removeEventListener("click",stop,true),350); };
-$("shopBody").addEventListener("pointerup",swEnd); $("shopBody").addEventListener("pointercancel",swEnd);
+onBodies("pointerup",swEnd); onBodies("pointercancel",swEnd);
 document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)) swClose(); },true);
-$("shopBox").addEventListener("focusout",()=>setTimeout(()=>{ if(swDrag||swOpen) return; if(!$("shopBox").contains(document.activeElement)) renderShop(true); },80));
+for(const m of Object.values(TBL)) $(m.box).addEventListener("focusout",()=>setTimeout(()=>{ if(swDrag||swOpen) return; if(!$(m.box).contains(document.activeElement)) renderShop(true); },80));
 
 function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); renderTiles(); renderAll(); renderList(); renderShop(); renderWeek(); const all=dayTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
 
@@ -1125,7 +1151,7 @@ function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); rende
 let editing=null, delArmed=false;
 $("fCatPick").innerHTML=Object.entries(CATS).map(([k,c])=>`<button type="button" role="radio" aria-checked="false" data-v="${k}" style="--cat:var(${c.v})"><i></i>${c.label}</button>`).join("");
 function setCat(k){ $("fCat").value=k; for(const b of $("fCatPick").children) b.setAttribute("aria-checked",String(b.dataset.v===k));
-  const subs=SUBS_BY[k]; $("fSubWrap").hidden=!subs;
+  const subs=SUBS_BY[k]; $("fSubWrap").hidden=!subs||Object.keys(subs).length<2;
   $("fSubPick").innerHTML=subs?Object.entries(subs).map(([sk,n])=>`<button type="button" role="radio" aria-checked="false" data-v="${sk}" style="--cat:var(${CATS[k].v})">${n}</button>`).join(""):"";
   if(subs) setSub(subs[$("fSub").value]?$("fSub").value:SUB_DEF[k]); }
 function setSub(k){ $("fSub").value=k; for(const b of $("fSubPick").children) b.setAttribute("aria-checked",String(b.dataset.v===k)); }
