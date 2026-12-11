@@ -323,6 +323,12 @@ final class BgSync {
 
     /** Đánh dấu xong cả chuỗi đoạn của việc, gỡ thông báo, đặt lại nhắc và đẩy lên GitHub. */
     static void complete(Context c, String tid) {
+        completeLocal(c, tid);
+        synchronized (LOCK) { flushPending(c); }
+    }
+
+    /** Như complete() nhưng chỉ lưu trên máy (chưa đẩy lên GitHub) để widget đổi ngay. */
+    static void completeLocal(Context c, String tid) {
         ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel((tid + ":s").hashCode());
         synchronized (LOCK) {
             try {
@@ -343,7 +349,47 @@ final class BgSync {
                 MainActivity.notifyDataChanged();                       // app đang mở: cập nhật danh sách ngay
                 Reminders.apply(c, build(all).toString());
             } catch (Exception ignored) { }
-            flushPending(c);
+        }
+    }
+
+    /** Các việc theo giờ của hôm nay (không gồm bảng mua sắm/học cá nhân/hàng ngày), theo giờ bắt đầu. */
+    static List<JSONObject> todayTasks(Context c) {
+        String td = today();
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject o : readLocal(c)) {
+            if (truthy(o.opt("shop")) || o.optBoolean("deleted", false)) continue;
+            if (td.equals(o.optString("date")) && !o.optString("status", "todo").equals("skip")) out.add(o);
+        }
+        Collections.sort(out, (a, b) -> {
+            int d = Long.compare(a.optLong("start", 0), b.optLong("start", 0));
+            return d != 0 ? d : Long.compare(a.optLong("end", 0), b.optLong("end", 0));
+        });
+        return out;
+    }
+
+    /** Bấm một việc trong ngày ở widget: chưa xong -> xong (cả chuỗi đoạn, như nút Hoàn thành ở thông báo); đã xong -> bỏ tick. */
+    static void toggleTask(Context c, String id) {
+        boolean wasDone = false;
+        synchronized (LOCK) {
+            for (JSONObject o : readLocal(c)) if (id.equals(o.optString("id"))) wasDone = "done".equals(o.optString("status", "todo"));
+        }
+        if (!wasDone) { completeLocal(c, id); return; }
+        synchronized (LOCK) {
+            try {
+                List<JSONObject> all = readLocal(c);
+                JSONObject t = null;
+                for (JSONObject o : all) if (id.equals(o.optString("id"))) t = o;
+                if (t == null) return;
+                t.put("status", "todo");
+                t.put("updatedAt", System.currentTimeMillis());
+                writeLocal(c, all);
+                SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                java.util.Set<String> pend = new java.util.HashSet<>(sp.getStringSet("pending", new java.util.HashSet<String>()));
+                pend.add(id);
+                sp.edit().putStringSet("pending", pend).apply();
+                MainActivity.notifyDataChanged();
+                Reminders.apply(c, build(all).toString());
+            } catch (Exception ignored) { }
         }
     }
 

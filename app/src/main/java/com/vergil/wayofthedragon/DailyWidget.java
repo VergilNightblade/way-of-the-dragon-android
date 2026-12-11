@@ -38,12 +38,13 @@ public class DailyWidget extends AppWidgetProvider {
         String a = i.getAction();
         if (ACT_TOGGLE.equals(a)) {
             final String tid = i.getStringExtra("id");
+            final boolean isTask = "task".equals(i.getStringExtra("kind"));
             if (tid == null || tid.isEmpty()) return;
             final PendingResult pr = goAsync();
             final Context app = c.getApplicationContext();
             new Thread(() -> {
                 try {
-                    BgSync.toggleDaily(app, tid);          // lưu trên máy trước, widget đổi ngay
+                    if (isTask) BgSync.toggleTask(app, tid); else BgSync.toggleDaily(app, tid);   // lưu trên máy trước, widget đổi ngay
                     refreshAll(app);
                     BgSync.flushPendingAsync(app);          // rồi mới đẩy lên GitHub (có thể mất vài giây)
                 } finally { pr.finish(); }
