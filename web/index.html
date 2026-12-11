@@ -378,6 +378,12 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
       <thead><tr><th>STT</th><th>Mã</th><th>Tên hàng hóa</th><th>Giá dự kiến (VNĐ)</th><th>Ưu tiên</th><th>Tình trạng</th></tr></thead>
       <tbody id="shopBody"></tbody></table></div>
   </div>
+  <div class="shop" id="workBox" hidden style="--cat:var(--c-work)">
+    <div class="shead"><i aria-hidden="true"></i><h3>Công việc Riêng</h3><span id="workCnt"></span></div>
+    <div class="shwrap"><table class="shtab st5"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c5"><col class="c6"></colgroup>
+      <thead><tr><th>STT</th><th>Mã</th><th>Nội dung công việc</th><th>Ưu tiên</th><th>Tình trạng</th></tr></thead>
+      <tbody id="workBody"></tbody></table></div>
+  </div>
   <div class="shop" id="studyBox" hidden style="--cat:var(--c-study)">
     <div class="shead"><i aria-hidden="true"></i><h3>Học Cá nhân</h3><span id="studyCnt"></span></div>
     <div class="shwrap"><table class="shtab st5"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c5"><col class="c6"></colgroup>
@@ -462,6 +468,8 @@ html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
 .dupd{padding:10px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .dupd[hidden]{display:none}
 .dupd .btn{width:100%;font-weight:600;border-radius:12px}
+.dclr{padding:8px 14px 4px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.dclr .btn{width:100%;border-radius:12px}.dclr .btn.arm{background:var(--bad);color:#fff;border-color:var(--bad)}.dclr .btn:disabled{opacity:.5}
 .dadd{padding:4px 10px 10px;border-top:1px solid var(--line);padding-top:10px}
 .dadd .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;border-radius:12px}
 .dadd .btn span{font-size:20px;line-height:1}
@@ -499,6 +507,7 @@ html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
 <nav class="drawer" id="drawer" aria-label="Hạng mục" aria-hidden="true">
   <div class="dlabel" id="dLabel">Hạng mục</div>
   <ul class="dnav" id="dnav"></ul>
+  <div class="dclr"><button class="btn" id="clrDone" type="button"></button><div class="dsmsg" id="clrMsg" role="status"></div></div>
   <div class="dadd"><button class="btn dark" id="addBtn" type="button"><span aria-hidden="true">+</span> Thêm việc<small id="addSub"></small></button></div>
   <div class="dupd" id="updBox" hidden>
     <button class="btn dark" id="updBtn" type="button">Cập nhật ngay</button>
@@ -610,7 +619,7 @@ html.phone .gdlg{max-height:calc(100% - 110px)}
 "use strict";
 /* nhóm con (bảng riêng) của từng hạng mục: Việc Công ty có 3 nhóm, Việc Cá nhân có 2 nhóm */
 const SUBS_BY = {
-  work:{ chung:"Công việc Chung", phong:"Công việc Phòng", rieng:"Công việc Riêng" },
+  work:{ chung:"Công việc Chung", phong:"Công việc Phòng" },     // "Công việc Riêng" là bảng riêng (như Học Cá nhân)
   personal:{ canhan:"Công việc Cá nhân", giadinh:"Công việc Gia đình/Xã hội" },
   study:{ chinhquy:"Học Chính quy" } };      // "Học Cá nhân" là bảng riêng (như bảng mua sắm), không nằm trong danh sách việc theo giờ
 const SUB_DEF = { work:"chung", personal:"canhan", study:"chinhquy" };
@@ -1015,8 +1024,25 @@ function renderDrawer(){
   const item=(k,label,list,v)=>{ const nd=list.filter(t=>t.status==="done").length;
     return `<li><button type="button" class="ditem" data-dcat="${k}" aria-current="${filter===(k||null)}" style="--cat:${v}"><span class="bar"></span>
       <span class="nm">${label}<small>${list.length?`${nd} xong · ${fmtH(list.filter(t=>t.status!=="skip").reduce((a,t)=>a+t.end-t.start,0))} kế hoạch`:"Chưa có việc"}</small></span><span class="ct">${list.length}</span></button></li>`; };
+  renderClr();
   $("dnav").innerHTML = Object.entries(CATS).map(([k,c])=>item(k,c.label,all.filter(t=>t.cat===k),`var(${c.v})`)).join("");
 }
+/* xoá hẳn khỏi hệ thống những việc đã xong (trang đang mở; ở Tổng quan là tất cả). Bảng hàng ngày không tính vì chỉ tick theo ngày */
+const doneItems=()=>[...tasks.values()].filter(t=>!t.deleted&&!t.daily&&t.status==="done"&&(!filter||t.cat===filter));
+let clrArmed=false, clrT=0;
+function renderClr(){
+  const b=$("clrDone"); if(!b) return; const n=doneItems().length, sc=filter?CATS[filter].label:"tất cả hạng mục";
+  b.disabled=n===0; b.classList.toggle("arm",clrArmed&&n>0);
+  b.textContent = n===0 ? `Chưa có việc đã xong (${sc})` : clrArmed ? `Bấm lần nữa để xoá ${n} việc đã xong` : `Xoá ${n} việc đã xong · ${sc}`;
+}
+$("clrDone").addEventListener("click",()=>{
+  const list=doneItems(); if(!list.length||!ready) return;
+  if(!clrArmed){ clrArmed=true; renderClr(); clearTimeout(clrT); clrT=setTimeout(()=>{ clrArmed=false; renderClr(); },5000); return; }
+  clearTimeout(clrT); clrArmed=false; const now=Date.now();
+  for(const t of list){ store.save(clean({...t,deleted:true,updatedAt:now})); }
+  $("clrMsg").textContent=`Đã xoá ${list.length} việc đã xong.`; setTimeout(()=>{ $("clrMsg").textContent=""; },4000);
+  render(); try{ syncReminders(); }catch(e){}
+});
 const fmtD = ds => { const d=pdate(ds); return `${WD[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`; };
 function mrow(t,extra){
   return `<li class="mrow ${t.status}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
@@ -1072,6 +1098,7 @@ const dailyItems=()=>[...tasks.values()].filter(t=>t.shop&&t.daily&&!t.deleted).
 const dailyDone=t=>t.doneOn===today();
 const TBL={ personal:{box:"shopBox",body:"shopBody",cnt:"shopCnt",unit:"món",show:()=>filter==="personal",items:()=>shopItems("personal"),done:t=>t.status==="done"},
   study:{box:"studyBox",body:"studyBody",cnt:"studyCnt",unit:"mục",show:()=>filter==="study",items:()=>shopItems("study"),done:t=>t.status==="done"},
+  work:{box:"workBox",body:"workBody",cnt:"workCnt",unit:"mục",show:()=>filter==="work",items:()=>shopItems("work"),done:t=>t.status==="done"},
   daily:{box:"dailyBox",body:"dailyBody",cnt:"dailyCnt",unit:"việc",show:()=>filter===null&&isPhone(),items:dailyItems,done:dailyDone} };
 const BODIES=Object.values(TBL).map(m=>$(m.body));
 const onBodies=(type,fn)=>{ for(const b of BODIES) b.addEventListener(type,fn); };
@@ -1091,14 +1118,15 @@ function renderBox(cat,force){
     swClose(); for(const ta of $(m.body).querySelectorAll("textarea")) fitTa(ta);
     shopCount(); return;
   }
-  if(cat==="study"){
+  if(cat==="study"||cat==="work"){
+    const ph=cat==="work"?"Nội dung công việc":"Nội dung học", addId=cat==="work"?"workAdd":"studyAdd";
     $(m.body).innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${t.status==="done"?"done":""}">
     <td><span class="n">${i+1}</span></td>
     <td><input class="cd" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" data-f="code" value="${esc(t.code||"")}" placeholder="—" aria-label="Mã"></td>
-    <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Nội dung học" placeholder="Nội dung học">${esc(t.title)}</textarea></td>
+    <td><textarea rows="1" data-f="title" maxlength="140" aria-label="${ph}" placeholder="${ph}">${esc(t.title)}</textarea></td>
     <td><select class="pri p${t.prio||0}" data-f="prio" aria-label="Ưu tiên (I là cao nhất)">${PRIO.map((l,v)=>`<option value="${v}"${(t.prio||0)===v?" selected":""}>${l||"—"}</option>`).join("")}</select></td>
     <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành">${t.status==="done"?"✓":""}</button><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
-    +`<tr class="add"><td><button class="plus" type="button" id="studyAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="4"></td></tr>`;
+    +`<tr class="add"><td><button class="plus" type="button" id="${addId}" aria-label="Thêm dòng mới">+</button></td><td colspan="4"></td></tr>`;
     swClose(); for(const ta of $(m.body).querySelectorAll("textarea")) fitTa(ta);
     shopCount(); return;
   }
@@ -1117,8 +1145,8 @@ const fitTa=ta=>{ ta.style.height="auto"; ta.style.height=ta.scrollHeight+"px"; 
 function saveShop(t){ t.updatedAt=Date.now(); store.save(clean(t)); shopCount(); }
 const shopRow=e=>{ const tr=e.target.closest("tr[data-id]"); return tr?{tr,t:tasks.get(tr.dataset.id)}:{}; };
 onBodies("click",e=>{
-  if(e.target.closest("#shopAdd,#studyAdd,#dailyAdd")){
-    const bid=e.currentTarget.id, cat=bid==="studyBody"?"study":"personal";
+  if(e.target.closest("#shopAdd,#studyAdd,#workAdd,#dailyAdd")){
+    const bid=e.currentTarget.id, cat=bid==="studyBody"?"study":bid==="workBody"?"work":"personal";
     if(!ready) return; const id=uid();
     saveShop({id,date:"",title:"",start:0,end:1,cat,...(bid==="shopBody"?{sub:"canhan"}:{}),status:"todo",note:"",shop:1,price:0,ord:Date.now(),code:"",prio:0,...(bid==="dailyBody"?{daily:1,doneOn:""}:{})});
     renderShop(true); const ta=e.currentTarget.querySelector(`tr[data-id="${id}"] textarea`); if(ta) ta.focus(); return;
@@ -1256,7 +1284,7 @@ $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeDlg(); }
 function setDrawer(open,quiet){
   $("drawer").classList.toggle("open",open); $("drawer").setAttribute("aria-hidden",String(!open)); $("scrim").hidden=!open;
   $("menuBtn").setAttribute("aria-expanded",String(open));
-  if(open) probeUpd();
+  if(open){ clrArmed=false; renderClr(); probeUpd(); }
   if(open) setTimeout(()=>{ const c=$("dnav").querySelector('[aria-current="true"]')||$("dnav").querySelector("button"); c&&c.focus(); },60); else if(!quiet) $("menuBtn").focus();
 }
 $("authForm").addEventListener("submit",e=>{ e.preventDefault(); connectGH(); });
