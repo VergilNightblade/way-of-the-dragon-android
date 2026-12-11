@@ -317,8 +317,8 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .shtab tr.fade{opacity:0}
 .shtab .add td{border-bottom:0}
 .shtab .plus{all:unset;cursor:pointer;width:26px;height:26px;border-radius:8px;border:1.5px dashed var(--t300);color:var(--t300);display:inline-grid;place-items:center;font-size:18px;line-height:1}
-.shtab.st5 .c3{width:auto}
-html.desk .shtab.st5 .c3{width:auto}
+.shtab.st5 .c3,.shtab.st3 .c3{width:auto}
+html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
 .shtab.st5 th:nth-child(4),.shtab.st5 td:nth-child(4){text-align:center}
 .shtab .plus:hover,.shtab .plus:focus-visible{background:color-mix(in oklab,var(--t300) 18%,transparent)}
 .lgplus{all:unset;box-sizing:border-box;cursor:pointer;color:var(--accent);font:500 26px/1 var(--f-body);padding:0 8px;margin:-5px 0;display:inline-flex;align-items:center}
@@ -362,6 +362,13 @@ html.desk .shtab.st5 .c3{width:auto}
   <div class="sechead"><h2 id="ctT">Hạng mục</h2><span>Toàn bộ dữ liệu</span></div>
   <div class="cgrid" id="cgrid"></div>
 </section>
+
+  <div class="shop" id="dailyBox" hidden style="--cat:var(--c-personal);margin:14px 0 6px">
+    <div class="shead"><i aria-hidden="true"></i><h3>Công việc hàng ngày</h3><span id="dailyCnt"></span></div>
+    <div class="shwrap"><table class="shtab st3"><colgroup><col class="c1"><col class="c3"><col class="c6"></colgroup>
+      <thead><tr><th>STT</th><th>Tên công việc</th><th>Trạng thái</th></tr></thead>
+      <tbody id="dailyBody"></tbody></table></div>
+  </div>
 
 <section class="sec" aria-labelledby="lsT">
   <div class="sechead"><h2 id="lsT">Danh sách việc</h2><span id="lsSub"></span></div>
@@ -630,7 +637,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(
 const today = () => dstr(new Date());
 const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"").slice(0,140),start:Math.max(0,Math.min(1439,+t.start|0)),
   end:Math.max(1,Math.min(1440,+t.end|0)),cat:CATS[t.cat]?t.cat:"personal",status:STATUS[t.status]?t.status:"todo",
-  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0}:{})});
+  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0,...(t.daily?{daily:1,doneOn:/^\d{4}-\d{2}-\d{2}$/.test(t.doneOn||"")?t.doneOn:""}:{})}:{})});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
 /* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
@@ -1048,20 +1055,35 @@ const SW=64; let swOpen=null, swDrag=null;
 const shopCmp=(a,b)=>{ const ca=(a.code||"").trim(), cb=(b.code||"").trim();
   if(ca!==cb){ if(!ca) return 1; if(!cb) return -1; const c=ca.localeCompare(cb,"vi",{numeric:true,sensitivity:"base"}); if(c) return c; }
   const pa=a.prio||9, pb=b.prio||9; if(pa!==pb) return pa-pb; return (a.ord||0)-(b.ord||0); };
-const shopItems=(cat="personal")=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.deleted&&t.cat===cat); return [...a.filter(t=>t.status!=="done").sort(shopCmp),...a.filter(t=>t.status==="done").sort(shopCmp)]; };
+const shopItems=(cat="personal")=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.daily&&!t.deleted&&t.cat===cat); return [...a.filter(t=>t.status!=="done").sort(shopCmp),...a.filter(t=>t.status==="done").sort(shopCmp)]; };
 const PRIO=["","I","II","III"];
 const fmtPrice=n=>n>0?Math.round(n).toLocaleString("en-US"):"";
 /* hai bảng nhập tay cùng kiểu: Mua sắm Cá nhân (trang Việc Cá nhân) và Học Cá nhân (trang Việc Học) */
-const TBL={ personal:{box:"shopBox",body:"shopBody",cnt:"shopCnt",unit:"món"}, study:{box:"studyBox",body:"studyBody",cnt:"studyCnt",unit:"mục"} };
+/* "Công việc hàng ngày" (chỉ bản APK, trang Tổng quan): danh sách cố định, ô tick chỉ có giá trị trong ngày (doneOn = hôm nay) nên sang ngày mới tự về chưa xong; chỉ mất khi xoá tay */
+const isPhone=()=>document.documentElement.classList.contains("phone");
+const dailyItems=()=>[...tasks.values()].filter(t=>t.shop&&t.daily&&!t.deleted).sort((a,b)=>(a.ord||0)-(b.ord||0));
+const dailyDone=t=>t.doneOn===today();
+const TBL={ personal:{box:"shopBox",body:"shopBody",cnt:"shopCnt",unit:"món",show:()=>filter==="personal",items:()=>shopItems("personal"),done:t=>t.status==="done"},
+  study:{box:"studyBox",body:"studyBody",cnt:"studyCnt",unit:"mục",show:()=>filter==="study",items:()=>shopItems("study"),done:t=>t.status==="done"},
+  daily:{box:"dailyBox",body:"dailyBody",cnt:"dailyCnt",unit:"việc",show:()=>filter===null&&isPhone(),items:dailyItems,done:dailyDone} };
 const BODIES=Object.values(TBL).map(m=>$(m.body));
 const onBodies=(type,fn)=>{ for(const b of BODIES) b.addEventListener(type,fn); };
-function shopCount(){ for(const [c,m] of Object.entries(TBL)){ const a=shopItems(c), d=a.filter(t=>t.status==="done").length; $(m.cnt).textContent=a.length?`${d}/${a.length} xong`:`0 ${m.unit}`; } }
+function shopCount(){ for(const m of Object.values(TBL)){ const a=m.items(), d=a.filter(m.done).length; $(m.cnt).textContent=a.length?`${d}/${a.length} xong`:`0 ${m.unit}`; } }
 function renderShop(force){ for(const c of Object.keys(TBL)) renderBox(c,force); }
 function renderBox(cat,force){
-  const m=TBL[cat], box=$(m.box); box.hidden=filter!==cat; if(box.hidden) return;
+  const m=TBL[cat], box=$(m.box); box.hidden=!m.show(); if(box.hidden) return;
   if(!force && swOpen) return;
   if(!force && box.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
-  const a=shopItems(cat);
+  const a=m.items();
+  if(cat==="daily"){
+    $(m.body).innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${dailyDone(t)?"done":""}">
+    <td><span class="n">${i+1}</span></td>
+    <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Tên công việc" placeholder="Tên công việc">${esc(t.title)}</textarea></td>
+    <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành hôm nay">${dailyDone(t)?"✓":""}</button><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
+    +`<tr class="add"><td><button class="plus" type="button" id="dailyAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="2"></td></tr>`;
+    swClose(); for(const ta of $(m.body).querySelectorAll("textarea")) fitTa(ta);
+    shopCount(); return;
+  }
   if(cat==="study"){
     $(m.body).innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${t.status==="done"?"done":""}">
     <td><span class="n">${i+1}</span></td>
@@ -1088,13 +1110,15 @@ const fitTa=ta=>{ ta.style.height="auto"; ta.style.height=ta.scrollHeight+"px"; 
 function saveShop(t){ t.updatedAt=Date.now(); store.save(clean(t)); shopCount(); }
 const shopRow=e=>{ const tr=e.target.closest("tr[data-id]"); return tr?{tr,t:tasks.get(tr.dataset.id)}:{}; };
 onBodies("click",e=>{
-  if(e.target.closest("#shopAdd,#studyAdd")){
-    if(!ready) return; const id=uid(), cat=e.currentTarget.id==="studyBody"?"study":"personal";
-    saveShop({id,date:"",title:"",start:0,end:1,cat,...(cat==="personal"?{sub:"canhan"}:{}),status:"todo",note:"",shop:1,price:0,ord:Date.now(),code:"",prio:0});
+  if(e.target.closest("#shopAdd,#studyAdd,#dailyAdd")){
+    const bid=e.currentTarget.id, cat=bid==="studyBody"?"study":"personal";
+    if(!ready) return; const id=uid();
+    saveShop({id,date:"",title:"",start:0,end:1,cat,...(bid==="shopBody"?{sub:"canhan"}:{}),status:"todo",note:"",shop:1,price:0,ord:Date.now(),code:"",prio:0,...(bid==="dailyBody"?{daily:1,doneOn:""}:{})});
     renderShop(true); const ta=e.currentTarget.querySelector(`tr[data-id="${id}"] textarea`); if(ta) ta.focus(); return;
   }
   const {tr,t}=shopRow(e); if(!t) return; const f=e.target.closest("[data-f]")?.dataset.f;
   if(f==="del"){ swClose(); saveShop({...t,deleted:true}); renderShop(true); return; }
+  if(f==="ck"&&t.daily){ const done=!dailyDone(t); saveShop({...t,doneOn:done?today():""}); tr.classList.toggle("done",done); e.target.closest(".ck").textContent=done?"✓":""; return; }
   if(f==="ck"){ const done=t.status!=="done"; saveShop({...t,status:done?"done":"todo"}); tr.classList.toggle("done",done); tr.classList.add("fade"); setTimeout(()=>renderShop(true),320); }
 
 });
