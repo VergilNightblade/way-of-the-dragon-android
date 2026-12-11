@@ -248,7 +248,7 @@ html.desk .cal .ev{font-size:11px}
 .tile.good .v{color:var(--good)}.tile.bad .v{color:var(--bad)}
 </style>
 <section class="sec" aria-labelledby="stT">
-  <div class="sechead"><h2 id="stT">Công việc</h2><span id="stSub"></span></div>
+  <div class="sechead"><div class="alh"><h2 id="stT">Công việc</h2><button type="button" class="lgplus" id="stAdd" aria-label="Thêm việc mới" title="Thêm việc" hidden>+</button></div><span id="stSub"></span></div>
   <div class="tiles" id="tiles"></div>
 </section>
 
@@ -1012,7 +1012,7 @@ function renderAll(){
 }
 function renderPage(){
   const onCat=!!filter;
-  $("pageHead").hidden=!onCat; $("wkSec").hidden=onCat; $("catSec").hidden=onCat; $("backlogSec").hidden=!onCat;
+  $("pageHead").hidden=!onCat; $("stAdd").hidden=!(onCat&&document.documentElement.classList.contains("phone")); $("wkSec").hidden=onCat; $("catSec").hidden=onCat; $("backlogSec").hidden=!onCat;
   $("lsT").textContent = onCat ? "Việc trong ngày" : "Danh sách việc";
   document.title = "Way of the Dragon";
   $("brand").classList.add("sub"); $("brandCat").textContent = onCat ? CATS[filter].label : "Overall";
@@ -1260,6 +1260,7 @@ $("wcal").addEventListener("click",e=>{
   const ch=e.target.closest("[data-day]"); if(ch){ viewDate=ch.dataset.day; render(); return; }
 });
 $("week").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
+$("stAdd").addEventListener("click",()=>{ const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("alAdd").addEventListener("click",()=>{ const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("addBtn").addEventListener("click",()=>{ setDrawer(false,true); const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("wkPrev").addEventListener("click",()=>{ viewDate=addDays(viewDate,-7); render(); });
