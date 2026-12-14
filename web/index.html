@@ -538,7 +538,7 @@ html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
   </div>
   <div class="drem" id="drem" hidden>
     <div class="dlabel" style="padding:0;width:100%">Nhắc việc</div>
-    <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 10 phút, rồi giữ thông báo tới khi Hoàn thành: <b id="remState">Bật</b></button>
+    <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 15 phút, giữ thông báo tới khi Hoàn thành, báo 21h việc ngày mai: <b id="remState">Bật</b></button>
     <button class="btn link" id="remTest" type="button">Gửi thử</button>
     <div class="dsmsg" id="remMsg" role="status"></div>
     <div class="dsinfo" id="bgInfo" style="width:100%"></div>
@@ -1462,12 +1462,12 @@ window.addEventListener("resize",fitBrand); window.addEventListener("orientation
 try{ document.fonts.ready.then(fitBrand); }catch(e){}
 setTimeout(fitBrand,0); setTimeout(fitBrand,600);
 
-/* ===== Nhắc việc (chỉ bản Android): báo trước 10 phút, rồi từ giờ bắt đầu hiện một thông báo
-   KHÔNG gạt tắt được, có nút "Hoàn thành"; nó chỉ mất khi bấm nút đó hoặc chạm hạn chót (giờ kết thúc) ===== */
-const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=10;
+/* ===== Nhắc việc (chỉ bản Android): báo trước 15 phút (rung ngắn), rồi từ giờ bắt đầu hiện một thông báo
+   KHÔNG gạt tắt được, có nút "Hoàn thành"; nó chỉ mất khi bấm nút đó (hoặc việc bị xoá). 21:00 hằng ngày có thông báo việc bắt đầu ngày mai ===== */
+const REMIND = !!(NATIVE && typeof NATIVE.scheduleReminders==="function"), LS_REM="planner.remind.v1", REM_LEAD=15, REM_GRACE=7*864e5;
 let remindOn = lsGet(LS_REM,true), remT=null;
 function buildReminders(){
-  if(!remindOn) return [];
+  if(!remindOn) return [{k:"cfg",digest:false}];                  // tắt nhắc việc → tắt luôn thông báo 21h
   const now=Date.now(), horizon=now+45*864e5, out=[];
   const at=(d,m)=>{ const x=pdate(d); return new Date(x.getFullYear(),x.getMonth(),x.getDate(),0,m).getTime(); };
   const label=t=>CATS[t.cat]?CATS[t.cat].label:"";
@@ -1476,13 +1476,14 @@ function buildReminders(){
     const s=at(t.date,t.start); if(s>horizon) continue;
     if(t.start===0 && chainOf(t)[0]!==t) continue;            // đoạn nối tiếp của việc nhiều ngày: không nhắc lại
     const ch=chainOf(t), lastSeg=ch[ch.length-1], dl=at(lastSeg.date,lastSeg.end);   // hạn chót = giờ kết thúc của đoạn cuối
-    if(dl<=now) continue;                                     // đã quá hạn: thôi nhắc
+    if(dl+REM_GRACE<=now) continue;                           // quá hạn hơn 7 ngày mà chưa xong: thôi giữ thông báo
     const e=t.end>=1440?"24:00":hm(t.end), lead=s-REM_LEAD*60000;
     if(lead>now) out.push({k:t.id+":p",at:lead,title:t.title,text:`Bắt đầu lúc ${hm(t.start)} · ${label(t)}`});
-    out.push({k:t.id+":s",at:s,ongoing:true,tid:t.id,until:dl,title:t.title,text:`Đến giờ: ${hm(t.start)}–${e} · ${label(t)}`});
-    out.push({k:t.id+":e",at:dl,cancel:t.id+":s"});             // hạn chót: gỡ thông báo giữ cố định
+    out.push({k:t.id+":s",at:s,ongoing:true,tid:t.id,until:dl+REM_GRACE,title:t.title,text:`Đang diễn ra: ${hm(t.start)}–${e} · ${label(t)}`});   // giữ cố định tới khi bấm Hoàn thành
   }
-  return out.sort((a,b)=>a.at-b.at).slice(0,300);
+  const r=out.sort((a,b)=>a.at-b.at).slice(0,300);
+  r.push({k:"cfg",digest:true});                                  // 21:00 hằng ngày: gom việc bắt đầu ngày mai (app tự tính lúc đó)
+  return r;
 }
 function syncReminders(){
   if(!REMIND) return; clearTimeout(remT);

@@ -24,7 +24,9 @@ import org.json.JSONObject;
  * Danh sách được lưu lại để đặt lại sau khi khởi động máy.
  */
 final class Reminders {
-    static final String CHANNEL = "reminders", CHANNEL_QUIET = "running";
+    static final String CHANNEL = "reminders", CHANNEL_QUIET = "running", CHANNEL_PRE = "remind15", CHANNEL_DIGEST = "digest21";
+    private static final long[] BUZZ = {0, 220, 110, 220};      // rung ngắn
+    private static final int DIGEST_HOUR = 21;
     private static final String PREFS = "reminders", KEY_LIST = "list";
 
     private Reminders() { }
@@ -57,6 +59,63 @@ final class Reminders {
         } catch (Exception ignored) { }
         sp.edit().putString(KEY_LIST, json).apply();
         schedule(c, json);
+        try {                                                         // mục cấu hình từ trang app: bật/tắt thông báo 21h
+            JSONArray a = new JSONArray(json);
+            for (int n = 0; n < a.length(); n++) {
+                JSONObject o = a.getJSONObject(n);
+                if ("cfg".equals(o.optString("k"))) sp.edit().putBoolean("digest", o.optBoolean("digest", true)).apply();
+            }
+        } catch (Exception ignored) { }
+        scheduleDigest(c);
+    }
+
+    // ---- thông báo 21h hằng ngày: việc bắt đầu vào ngày mai (kèm rung) ----
+
+    private static Intent digestIntent(Context c) {
+        Intent i = new Intent(c, ReminderReceiver.class);
+        i.setData(Uri.parse("wotd://digest"));
+        i.putExtra("digest", true);
+        return i;
+    }
+
+    /** Hẹn lần 21:00 kế tiếp (nếu đang bật nhắc việc); gỡ hẹn nếu tắt. */
+    static void scheduleDigest(Context c) {
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (!sp.getBoolean("digest", true)) {
+            PendingIntent p = PendingIntent.getBroadcast(c, 4, digestIntent(c), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+            if (p != null) { am.cancel(p); p.cancel(); }
+            return;
+        }
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.set(java.util.Calendar.HOUR_OF_DAY, DIGEST_HOUR); k.set(java.util.Calendar.MINUTE, 0);
+        k.set(java.util.Calendar.SECOND, 0); k.set(java.util.Calendar.MILLISECOND, 0);
+        if (k.getTimeInMillis() <= System.currentTimeMillis() + 1000) k.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        PendingIntent p = PendingIntent.getBroadcast(c, 4, digestIntent(c), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, k.getTimeInMillis(), p);
+            else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, k.getTimeInMillis(), p);
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, k.getTimeInMillis(), p);
+        }
+    }
+
+    /** 21:00 đến: gom các việc bắt đầu ngày mai thành một thông báo có rung (không có việc thì im lặng). */
+    private static void fireDigest(Context c) {
+        try {
+            java.util.List<JSONObject> list = BgSync.tomorrowStarts(c);
+            if (list.isEmpty()) return;
+            StringBuilder sb = new StringBuilder();
+            for (int n = 0; n < list.size() && n < 8; n++) {
+                JSONObject t = list.get(n);
+                if (n > 0) sb.append('\n');
+                sb.append(BgSync.hmOf(t.optLong("start", 0))).append("  ").append(t.optString("title", ""));
+            }
+            if (list.size() > 8) sb.append("\n… và ").append(list.size() - 8).append(" việc nữa");
+            alert(c, "digest".hashCode(), "Ngày mai có " + list.size() + " việc", sb.toString(), CHANNEL_DIGEST, "Việc ngày mai (21h)");
+        } finally {
+            scheduleDigest(c);                                         // hẹn tiếp 21:00 ngày kế
+        }
     }
 
     /** Đặt báo thức cho các mục còn ở tương lai; việc đang diễn ra mà chưa có thông báo thì hiện ngay. */
@@ -120,9 +179,11 @@ final class Reminders {
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(cancel.hashCode());
             return;
         }
+        if (in.getBooleanExtra("digest", false)) { fireDigest(c); return; }
         boolean ongoing = in.getBooleanExtra("ongoing", false);
         long until = in.getLongExtra("until", 0);
         if (ongoing && until > 0 && System.currentTimeMillis() >= until) return;
+        if (!ongoing) { alert(c, in.getIntExtra("nid", 0), in.getStringExtra("title"), in.getStringExtra("text"), CHANNEL_PRE, "Sắp đến giờ (15 phút)"); return; }
         show(c, in.getIntExtra("nid", 0), in.getStringExtra("title"), in.getStringExtra("text"),
                 ongoing, in.getStringExtra("tid"), until, false);
     }
@@ -130,6 +191,28 @@ final class Reminders {
     /** Hiện một thông báo ngay (thông báo thử / nhắc thường). */
     static void show(Context c, int nid, String title, String text) {
         show(c, nid, title, text, false, "", 0, false);
+    }
+
+    /** Thông báo thường có chuông + rung ngắn (nhắc trước 15 phút, thông báo 21h). */
+    static void alert(Context c, int nid, String title, String text, String channel, String channelName) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_HIGH);
+            ch.enableVibration(true); ch.setVibrationPattern(BUZZ);
+            nm.createNotificationChannel(ch);
+        }
+        Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent tap = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(c, channel)
+                : new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_SOUND).setVibrate(BUZZ);
+        String body = text == null ? "" : text;
+        b.setSmallIcon(R.drawable.ic_stat_logo).setColor(0xFF004D40)
+                .setContentTitle(title == null || title.isEmpty() ? "Way of the Dragon" : title)
+                .setContentText(body.contains("\n") ? body.substring(0, body.indexOf('\n')) : body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(tap).setAutoCancel(true);
+        nm.notify(nid, b.build());
     }
 
     /** Hiện thông báo. ongoing: không gạt được + nút Hoàn thành; quiet: hiện lại âm thầm (không rung/chuông). */

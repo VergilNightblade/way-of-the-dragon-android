@@ -32,7 +32,7 @@ import java.util.Map;
  */
 final class BgSync {
     private static final String PREFS = "bgsync";
-    private static final long EVERY = 30 * 60_000L, HORIZON = 45L * 864_00000L, REM_LEAD = 10 * 60_000L;
+    private static final long EVERY = 30 * 60_000L, HORIZON = 45L * 864_00000L, REM_LEAD = 15 * 60_000L, GRACE = 7L * 864_00000L;   // nhắc trước 15 phút; việc quá hạn chưa xong vẫn giữ thông báo tối đa 7 ngày
 
     private BgSync() { }
 
@@ -198,22 +198,40 @@ final class BgSync {
             if (start == 0 && !ch.isEmpty() && ch.get(0) != t) continue;   // đoạn nối tiếp: không nhắc lại
             JSONObject last = ch.isEmpty() ? t : ch.get(ch.size() - 1);
             long dl = at(last.optString("date"), last.optLong("end"));
-            if (dl <= now) continue;
+            if (dl + GRACE <= now) continue;                       // quá hạn hơn 7 ngày mà chưa xong: thôi giữ thông báo
             String title = t.optString("title", ""), lbl = catLabel(t.optString("cat"));
             long lead = s - REM_LEAD;
             String id = t.optString("id");
             if (lead > now) out.add(rem(id + ":p", lead, title, "Bắt đầu lúc " + hm(start) + " · " + lbl, null, 0));
-            // từ giờ bắt đầu: thông báo giữ cố định (có nút Hoàn thành) cho tới hạn chót; mục :e gỡ nó ở hạn chót
-            out.add(rem(id + ":s", s, title, "Đến giờ: " + hm(start) + "–" + (end >= 1440 ? "24:00" : hm(end)) + " · " + lbl, id, dl));
-            JSONObject e = new JSONObject();
-            e.put("k", id + ":e"); e.put("at", dl); e.put("cancel", id + ":s");
-            out.add(e);
+            // từ giờ bắt đầu: thông báo giữ cố định (có nút Hoàn thành), chỉ mất khi bấm Hoàn thành (hoặc việc bị xoá)
+            out.add(rem(id + ":s", s, title, "Đang diễn ra: " + hm(start) + "–" + (end >= 1440 ? "24:00" : hm(end)) + " · " + lbl, id, dl + GRACE));
         }
         Collections.sort(out, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
         JSONArray arr = new JSONArray();
         for (int n = 0; n < out.size() && n < 300; n++) arr.put(out.get(n));
         return arr;
     }
+
+    /** Các việc BẮT ĐẦU vào ngày mai (không tính việc nhiều ngày đã bắt đầu từ trước), theo giờ bắt đầu. */
+    static List<JSONObject> tomorrowStarts(Context c) {
+        Calendar k = Calendar.getInstance(); k.add(Calendar.DAY_OF_MONTH, 1);
+        String tm = String.format(java.util.Locale.US, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
+        List<JSONObject> all = readLocal(c), out = new ArrayList<>();
+        for (JSONObject t : all) {
+            if (!live(t) || truthy(t.opt("shop"))) continue;
+            String st = t.optString("status", "todo");
+            if (!st.equals("todo") && !st.equals("doing")) continue;
+            if (!tm.equals(t.optString("date"))) continue;
+            List<JSONObject> ch = chain(t, all);
+            if (!ch.isEmpty() && ch.get(0) != t) continue;          // đoạn nối tiếp của việc đã bắt đầu từ trước
+            out.add(t);
+        }
+        Collections.sort(out, (a, b) -> Long.compare(a.optLong("start", 0), b.optLong("start", 0)));
+        return out;
+    }
+
+    static String catLabelOf(String cat) { return catLabel(cat); }
+    static String hmOf(long m) { return hm(m); }
 
     private static JSONObject rem(String k, long at, String title, String text, String tid, long until) throws Exception {
         JSONObject o = new JSONObject();
