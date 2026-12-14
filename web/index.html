@@ -159,6 +159,11 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
   <div class="trow"><button class="logobtn" id="homeBtn" type="button" aria-label="Về trang Tổng quan"><img class="logo" src="logo.png" alt="" width="44" height="44"></button><span class="brand sub" id="brand"><span class="b1">Way of the Dragon</span><span class="b2" id="brandCat"></span></span><div class="when"><span class="clk" id="clk">--:--:--</span><span class="dt" id="clkDate">&nbsp;</span></div></div>
   <div class="store" id="store" role="status"></div>
 </header>
+<div class="tokbn" id="tokBn" role="alert" hidden>
+  <b id="tokBnT">Token GitHub sắp hết hạn</b>
+  <span id="tokBnS">Cần gia hạn trên GitHub để app tiếp tục đồng bộ.</span>
+  <div class="tokbtn"><a class="btn dark" id="tokRenew" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">Gia hạn trên GitHub</a><button class="btn" type="button" id="tokNew">Dán token mới</button></div>
+</div>
 
 <style>
 .now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;padding:16px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px;align-items:center;margin-top:4px}
@@ -419,6 +424,9 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
 </div>
 <style>
 .tokf{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--tokh) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--bg);text-align:center;font-size:12.5px;color:var(--muted);pointer-events:none;white-space:nowrap}
+.tokbn{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--bad);border-radius:14px;background:color-mix(in oklab,var(--bad) 14%,var(--surface));display:grid;gap:6px;font-size:14px;line-height:1.35}
+.tokbn[hidden]{display:none}.tokbn b{color:var(--bad)}.tokbn span{color:var(--ink)}
+.tokbtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.tokbtn .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px}
 .tokf.warn{color:#e0a526}.tokf.bad{color:var(--bad)}
 </style>
 
@@ -539,6 +547,8 @@ html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
     <input id="auRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="tài-khoản/tên-repo" aria-describedby="auHint">
     <label class="aulbl" for="auTok">Mã truy cập GitHub</label>
     <input id="auTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+    <label class="aulbl" for="auExp">Ngày hết hạn của token (để app nhắc gia hạn)</label>
+    <input id="auExp" type="date">
     <p class="auhint" id="auHint">Mã chỉ lưu trên thiết bị này. Không gửi mã cho ai.</p>
     <button class="btn dark" type="submit" id="auGo">Kết nối</button>
     <div class="dsmsg" id="auMsg" role="status"></div>
@@ -691,6 +701,7 @@ async function ghFetch(path, opt){
   opt=opt||{}; const h=Object.assign({"Accept":"application/vnd.github+json","Authorization":"Bearer "+gh.token,"X-GitHub-Api-Version":"2022-11-28"}, opt.headers||{});
   let r; try{ r=await fetch(ghUrl(path),{method:opt.method||"GET",headers:h,body:opt.body,cache:"no-store"}); }
   catch(e){ const x=new Error("Không kết nối được GitHub (mất mạng?)"); x.net=true; throw x; }
+  readTokHeader(r);
   return r;
 }
 async function ghErr(r){
@@ -761,7 +772,7 @@ async function syncNow(){
 }
 function showAuth(on){
   $("auth").hidden=!on; authShown=on;
-  if(on){ $("auMsg").textContent=""; $("auMsg").className="dsmsg"; $("auRepo").value=(gh&&gh.repo)||GH_DEF.repo; $("auTok").value="";
+  if(on){ $("auMsg").textContent=""; $("auMsg").className="dsmsg"; $("auRepo").value=(gh&&gh.repo)||GH_DEF.repo; $("auTok").value=""; $("auExp").value="";
     setTimeout(()=>$("auTok").focus(),50); }
 }
 async function connectGH(){
@@ -782,6 +793,7 @@ async function connectGH(){
     if(prevRepo && prevRepo!==repo){ tasks=new Map(); cacheLocal(); }           // đổi sang kho khác: không trộn dữ liệu
     for(const id of tasks.keys()) dirty.add(id); saveDirty();                     // đưa dữ liệu trên máy lên (bản mới hơn mới được ghi)
     lsSet(LS_GH,gh); lsSet(LS_ACCT,repo); lsSet(LS_MODE,"cloud");
+    if($("auExp").value) setTokExp($("auExp").value); else readTokHeader(r);
     $("auTok").value=""; showAuth(false); render(); queueSync(0);
   }catch(e){ gh=prev; msg.textContent=(e&&e.message)||"Không kết nối được."; msg.className="dsmsg err"; }
   finally{ $("auGo").disabled=false; }
@@ -1281,6 +1293,7 @@ function setDrawer(open,quiet){
   if(open) setTimeout(()=>{ const c=$("dnav").querySelector('[aria-current="true"]')||$("dnav").querySelector("button"); c&&c.focus(); },60); else if(!quiet) $("menuBtn").focus();
 }
 $("authForm").addEventListener("submit",e=>{ e.preventDefault(); connectGH(); });
+$("tokNew").addEventListener("click",()=>showAuth(true));
 $("auLocal").addEventListener("click",()=>{ lsSet(LS_MODE,"local"); showAuth(false); renderSync(); });
 $("syActs").addEventListener("click",e=>{
   if(e.target.closest("#syNow")) syncNow();
@@ -1361,10 +1374,21 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
-const TOK_EXPIRES="2027-01-07";   // ← đổi ngày này khi gia hạn token
-const tokExp=()=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(TOK_EXPIRES); return new Date(+m[1],+m[2]-1,+m[3],23,59,59); };  // hết hạn cuối ngày đó
+const TOK_EXPIRES="2027-01-07";   // ngày mặc định; ngày thật được app tự đọc từ GitHub hoặc do bạn nhập khi dán token mới
+const LS_TOKEXP="wotd.tokexp.v1";
+const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:TOK_EXPIRES; };
+const tokExp=()=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(tokDate()); return new Date(+m[1],+m[2]-1,+m[3],23,59,59); };  // hết hạn cuối ngày đó
+function setTokExp(iso){ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return; try{ localStorage.setItem(LS_TOKEXP,iso); }catch(e){} try{ renderTok(new Date()); }catch(e){} }
+/* GitHub trả ngày hết hạn thật của token trong header (nếu trình duyệt đọc được) */
+function readTokHeader(r){ try{ const v=r&&r.headers&&r.headers.get("github-authentication-token-expiration"); if(!v) return;
+  const d=new Date(v.replace(" UTC","Z").replace(" ","T")); if(isNaN(d)) return;
+  const l=new Date(d.getTime()+7*36e5), p=n=>String(n).padStart(2,"0");   // theo giờ Việt Nam
+  setTokExp(`${l.getUTCFullYear()}-${p(l.getUTCMonth()+1)}-${p(l.getUTCDate())}`); }catch(e){} }
 function renderTok(now){
   const e=tokExp(), diff=e-now, f=$("tokf"), ds=`${pad(e.getDate())}/${pad(e.getMonth()+1)}/${e.getFullYear()}`;
+  const bn=$("tokBn"), show=!PREVIEW&&cloudOn()&&diff<2*864e5;   // đồng hồ hiện "còn 1 ngày" trở xuống (hoặc đã hết hạn) → thanh nhắc gia hạn
+  if(bn){ bn.hidden=!show; if(show){ $("tokBnT").textContent=diff<=0?"Token GitHub ĐÃ HẾT HẠN":"Token GitHub sắp hết hạn (còn "+(diff<864e5?"dưới 1 ngày":"1 ngày")+")";
+    $("tokBnS").textContent=diff<=0?"Đồng bộ đã dừng. Bấm Gia hạn trên GitHub (Regenerate token), rồi dán token mới vào app.":"Gia hạn ngay để đồng bộ không bị gián đoạn: bấm Gia hạn trên GitHub (Regenerate token), rồi dán token mới vào app."; } }
   if(diff<=0){ f.className="tokf bad"; $("tokLine").textContent=`Token hết hạn ${ds} · ĐÃ HẾT HẠN`; return; }
   const dd=Math.floor(diff/864e5), hh=Math.floor(diff%864e5/36e5), mm=Math.floor(diff%36e5/6e4), ss=Math.floor(diff%6e4/1e3);
   f.className="tokf"+(dd<=3?" bad":dd<=14?" warn":"");
