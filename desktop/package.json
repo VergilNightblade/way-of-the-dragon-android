@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable --x64 --publish never"
+    "dist": "electron-builder --win nsis portable --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -17,13 +17,46 @@
   "build": {
     "appId": "com.vergil.wayofthedragon.desktop",
     "productName": "Way of the Dragon",
-    "directories": { "output": "dist" },
-    "files": [ "main.js", "web/**/*", "assets/icon.png" ],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "web/**/*",
+      "assets/icon.png"
+    ],
     "asar": true,
     "win": {
-      "target": [ { "target": "portable", "arch": [ "x64" ] } ],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "assets/icon.png"
     },
-    "portable": { "artifactName": "WayOfTheDragon-Portable.exe" }
+    "portable": {
+      "artifactName": "WayOfTheDragon-Portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Way of the Dragon",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "WayOfTheDragon-Setup.exe",
+      "installerIcon": "assets/icon.png",
+      "uninstallerIcon": "assets/icon.png"
+    }
   }
 }

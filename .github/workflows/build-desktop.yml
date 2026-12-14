@@ -28,18 +28,20 @@ jobs:
         shell: bash
         run: |
           npm install --no-audit --no-fund
-          npx electron-builder --win portable --x64 --publish never
+          npx electron-builder --win nsis portable --x64 --publish never
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
-          name: WayOfTheDragon-Portable
-          path: desktop/dist/WayOfTheDragon-Portable.exe
+          name: WayOfTheDragon-Desktop
+          path: |
+            desktop/dist/WayOfTheDragon-Portable.exe
+            desktop/dist/WayOfTheDragon-Setup.exe
       - name: Publish as pre-release (keeps the APK "latest" release untouched)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete desktop-latest --cleanup-tag -y || true
-          gh release create desktop-latest desktop/dist/WayOfTheDragon-Portable.exe --prerelease \
-            --title "Way of the Dragon - PC Portable" \
-            --notes "Ban PC portable (Windows 64-bit): tai file .exe va chay, khong can cai dat. Giao dien tu cap nhat tu GitHub Pages."
+          gh release create desktop-latest desktop/dist/WayOfTheDragon-Setup.exe desktop/dist/WayOfTheDragon-Portable.exe --prerelease \
+            --title "Way of the Dragon - PC (Setup + Portable)" \
+            --notes "Windows 64-bit. WayOfTheDragon-Setup.exe: ban cai dat (khong can quyen admin, co shortcut Desktop/Start). WayOfTheDragon-Portable.exe: chay thang, khong cai. Giao dien tu cap nhat tu GitHub Pages."
