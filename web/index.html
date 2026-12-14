@@ -1042,11 +1042,15 @@ function renderAll(){
   $("alAdd").hidden=!filter;                                              // dấu + chỉ có ở các trang hạng mục, không có ở trang chính
   const ts=(d,m)=>{ const x=pdate(d); return new Date(x.getFullYear(),x.getMonth(),x.getDate(),0,m).getTime(); };
   const now=Date.now();
-  const arr=[...tasks.values()].filter(t=>!t.deleted&&!t.shop&&(!filter||t.cat===filter)&&(t.status==="todo"||t.status==="doing")&&ts(t.date,t.end)>now)
-    .sort((a,b)=>ts(a.date,a.start)-ts(b.date,b.start)||ts(a.date,a.end)-ts(b.date,b.end));
+  const dl=t=>ts(t.endDate||t.date,t.end);                                  // hạn chót; việc dài ngày đã gộp thành 1 mục (ngày đầu → ngày cuối)
+  const arr=mergedTasks().filter(t=>(t.status==="todo"||t.status==="doing")&&dl(t)>now)
+    .sort((a,b)=>ts(a.date,a.start)-ts(b.date,b.start)||dl(a)-dl(b));
   /* chia hai phần: đang diễn ra / sắp tới; mỗi dòng chỉ ghi hạn (giờ + ngày), không ghi số giờ còn lại hay sắp tới */
   const MAX=40, running=arr.filter(t=>ts(t.date,t.start)<=now), coming=arr.filter(t=>ts(t.date,t.start)>now).slice(0,MAX), more=arr.length-running.length-coming.length;
-  const rowOf=(t,run)=>{ const st=`<span class="st${run?" cur":""}">hạn ${t.end>=1440?"24:00":hm(t.end)}<small>${fmtDM(t.date)}</small></span>`; return mrow(t,st).replace('<li class="mrow','<li class="mrow'+(run?" cur":"")); };
+  const rowOf=(t,run)=>{ const st=`<span class="st${run?" cur":""}">hạn ${t.end>=1440?"24:00":hm(t.end)}<small>${fmtDM(t.endDate||t.date)}</small></span>`;
+    let h=mrow(t,st).replace('<li class="mrow','<li class="mrow'+(run?" cur":""));
+    if(t.chain) h=h.replace(/<span class="d">[^<]*<\/span>/,`<span class="d">${fmtD(t.date)} · ${hm(t.start)} → ${fmtDM(t.endDate)} ${t.end>=1440?"24:00":hm(t.end)}</span>`);
+    return h; };
   const sec=(label,list,run,none)=>`<li class="asub">${label}<span>${list.length?list.length+" việc":""}</span></li>`+(list.length?list.map(t=>rowOf(t,run)).join(""):`<li class="none">${none}</li>`);
   ul.innerHTML = sec("Công việc đang diễn ra",running,true,"Không có việc đang diễn ra.")+sec("Công việc sắp tới",coming,false,"Không có việc sắp tới.")+(more>0?`<li class="none">… và ${more} việc nữa</li>`:"");
   $("alSub").textContent = arr.length?arr.length+" việc":"";
@@ -1339,7 +1343,7 @@ $("gList").addEventListener("click",e=>{
   const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t){ closeGroup(); openDlg(t,!filter); } } });
 for(const id of ["backlog","allList"]) $(id).addEventListener("click",e=>{
-  const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
+  const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t){ const ch=chainOf(t), to=ch.every(x=>x.status==="done")?"todo":"done"; for(const x of ch) saveTask({...x,status:to}); } return; }
   const r=e.target.closest(".mrow"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t); } });
 $("wcal").addEventListener("click",e=>{
   const ev=e.target.closest(".ev"); if(ev){ const t=tasks.get(ev.dataset.id); if(t) openDlg(t,true); return; }
