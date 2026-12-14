@@ -832,6 +832,7 @@ function initCloud(){
 }
 
 function saveTask(t){ if(!ready) return false; t.updatedAt=Date.now(); store.save(clean(t)); render(); return true; }
+function saveMany(list){ if(!ready) return false; const now=Date.now(); for(const t of list){ t.updatedAt=now; store.save(clean(t)); } render(); return true; }   // lưu nhiều mục, vẽ lại 1 lần (việc kéo dài nhiều ngày)
 /* ưu tiên theo ngày: càng gần hôm nay càng đứng trên (hôm nay → ngày mai/hôm qua → …); cùng khoảng cách thì ngày sắp tới trước, rồi theo giờ */
 const dayGap=(d,e)=>{ const td=today(), last=e&&e>d?e:d; if(d<=td&&td<=last) return 0; return Math.abs(Math.round(((d>td?pdate(d):pdate(last))-pdate(td))/864e5)); };
 const prioCmp=(a,b)=>{ const ga=a.date?dayGap(a.date,a.endDate):1e9, gb=b.date?dayGap(b.date,b.endDate):1e9;
@@ -1226,7 +1227,7 @@ $("fCatPick").addEventListener("keydown",e=>{ if(!/Arrow(Left|Right|Up|Down)/.te
 const dayDiff=(a,b)=>Math.round((pdate(b)-pdate(a))/864e5);
 function spanHint(){
   const sd=$("fSDate").value, ed=$("fEDate").value; let t="";
-  if(sd&&ed){ const n=dayDiff(sd,ed)+1; if(n>1&&n<=14) t=`Kéo dài ${n} ngày – sẽ tạo ${n} mục, mỗi ngày một mục.`; }
+  if(sd&&ed){ const n=dayDiff(sd,ed)+1; if(n>1) t=`Kéo dài ${n} ngày – sẽ tạo ${n} mục, mỗi ngày một mục.`; }
   $("fSpan").textContent=t;
 }
 let lastSDate="";
@@ -1269,19 +1270,15 @@ $("dlg").addEventListener("submit",e=>{
   if(!sd||!ed||!$("fStart").value||!$("fEnd").value){ $("fErr").textContent="Chọn đủ ngày và giờ bắt đầu, kết thúc."; return; }
   const s=toMin($("fStart").value), e0=toMin($("fEnd").value), en=e0===1439?1440:e0, days=dayDiff(sd,ed);
   if(days<0 || (days===0 && !(en>s))){ $("fErr").textContent="Thời điểm kết thúc phải sau thời điểm bắt đầu."; return; }
-  if(days>13){ $("fErr").textContent="Một việc kéo dài tối đa 14 ngày."; return; }
   const base={title,cat:$("fCat").value,sub:SUBS_BY[$("fCat").value]?$("fSub").value:undefined,status:$("fStatus").value,note:$("fNote").value.trim()};
   const old=editing.chain||[]; delete editing.chain;
-  for(const id of old){ const x=tasks.get(id); if(x&&id!==editing.id) saveTask({...x,deleted:true}); }
+  const dels=[]; for(const id of old){ const x=tasks.get(id); if(x&&id!==editing.id) dels.push({...x,deleted:true}); }
+  if(days>0){ const batch=[]; const grp=editing.grp||uid();
+    for(let i=0;i<=days;i++){ const d=addDays(sd,i), a=i===0?s:0, b=i===days?en:1440; if(b<=a) continue;
+      batch.push(i===0 ? Object.assign(editing,base,{grp,date:d,start:a,end:b}) : {...base,grp,id:uid(),date:d,start:a,end:b}); }
+    saveMany([...dels,...batch]); closeDlg(); return; }
+  if(dels.length) saveMany(dels);
   if(days===0){ delete editing.grp; Object.assign(editing,base,{date:sd,start:s,end:en}); saveTask(editing); closeDlg(); return; }
-  const grp=editing.grp||uid();
-  // nhiều ngày: tách thành mỗi ngày một mục
-  for(let i=0;i<=days;i++){
-    const d=addDays(sd,i), a=i===0?s:0, b=i===days?en:1440;
-    if(b<=a) continue;
-    saveTask(i===0 ? Object.assign(editing,base,{grp,date:d,start:a,end:b}) : {...base,grp,id:uid(),date:d,start:a,end:b});
-  }
-  closeDlg();
 });
 $("fDel").addEventListener("click",()=>{ if(!delArmed){ delArmed=true; $("fDel").textContent="Bấm lần nữa để xoá"; return; } for(const id of (editing.chain||[editing.id])){ const x=tasks.get(id); if(x) saveTask({...x,deleted:true}); } closeDlg(); });
 $("fCancel").addEventListener("click",closeDlg);
