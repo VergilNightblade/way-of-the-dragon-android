@@ -1044,7 +1044,7 @@ function renderAll(){
   const now=Date.now();
   const dl=t=>ts(t.endDate||t.date,t.end);                                  // hạn chót; việc dài ngày đã gộp thành 1 mục (ngày đầu → ngày cuối)
   const arr=mergedTasks().filter(t=>(t.status==="todo"||t.status==="doing")&&dl(t)>now)
-    .sort((a,b)=>ts(a.date,a.start)-ts(b.date,b.start)||dl(a)-dl(b));
+    .sort((a,b)=>dl(a)-dl(b)||ts(a.date,a.start)-ts(b.date,b.start));   // hạn chót sớm nhất lên trên cùng (cả hai phần)
   /* chia hai phần: đang diễn ra / sắp tới; mỗi dòng chỉ ghi hạn (giờ + ngày), không ghi số giờ còn lại hay sắp tới */
   const MAX=40, running=arr.filter(t=>ts(t.date,t.start)<=now), coming=arr.filter(t=>ts(t.date,t.start)>now).slice(0,MAX), more=arr.length-running.length-coming.length;
   const rowOf=(t,run)=>{ const st=`<span class="st${run?" cur":""}">hạn ${t.end>=1440?"24:00":hm(t.end)}<small>${fmtDM(t.endDate||t.date)}</small></span>`;
