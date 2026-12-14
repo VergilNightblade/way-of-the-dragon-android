@@ -41,7 +41,7 @@
           ]
         }
       ],
-      "icon": "assets/icon.png"
+      "icon": "assets/icon.ico"
     },
     "portable": {
       "artifactName": "WayOfTheDragon-Portable.exe"
@@ -55,8 +55,8 @@
       "shortcutName": "Way of the Dragon",
       "deleteAppDataOnUninstall": false,
       "artifactName": "WayOfTheDragon-Setup.exe",
-      "installerIcon": "assets/icon.png",
-      "uninstallerIcon": "assets/icon.png"
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
     }
   }
 }
