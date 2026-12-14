@@ -1,0 +1,45 @@
+name: Build desktop (Windows portable)
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ "desktop/**", ".github/workflows/build-desktop.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Copy web into the app
+        shell: bash
+        run: |
+          rm -rf desktop/web
+          cp -r web desktop/web
+          rm -f desktop/web/.nojekyll
+      - name: Install and build portable exe
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win portable --x64 --publish never
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WayOfTheDragon-Portable
+          path: desktop/dist/WayOfTheDragon-Portable.exe
+      - name: Publish as pre-release (keeps the APK "latest" release untouched)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete desktop-latest --cleanup-tag -y || true
+          gh release create desktop-latest desktop/dist/WayOfTheDragon-Portable.exe --prerelease \
+            --title "Way of the Dragon - PC Portable" \
+            --notes "Ban PC portable (Windows 64-bit): tai file .exe va chay, khong can cai dat. Giao dien tu cap nhat tu GitHub Pages."
