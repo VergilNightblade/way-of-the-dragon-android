@@ -410,7 +410,7 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
   <div class="sechead"><div class="alh"><h2 id="alT">Tất cả việc</h2><button type="button" class="lgplus" id="alAdd" aria-label="Thêm việc mới" title="Thêm việc" hidden>+</button></div><span id="alSub"></span></div>
   <ul class="mlist" id="allList" aria-label="Mọi việc chưa xong, từ hiện tại tới tương lai"></ul>
 </section>
-<style>#allSec{display:none}html.desk #allSec{display:block}.alh{display:flex;align-items:center;gap:4px}.alh .lgplus[hidden]{display:none}.alh h2{line-height:1}.alh .lgplus{margin:0;padding:0 6px;font-size:22px;line-height:1;height:18px;transform:translateY(-1px)}</style>
+<style>.mlist .asub{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 6px;font:600 11px var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--t300);border-top:1px solid var(--line)}.mlist .asub:first-child{border-top:0}.mlist .asub span{font:11px var(--f-mono);letter-spacing:0;text-transform:none;color:var(--muted)}#allSec{display:none}html.desk #allSec{display:block}.alh{display:flex;align-items:center;gap:4px}.alh .lgplus[hidden]{display:none}.alh h2{line-height:1}.alh .lgplus{margin:0;padding:0 6px;font-size:22px;line-height:1;height:18px;transform:translateY(-1px)}</style>
 <section class="sec" id="backlogSec" aria-labelledby="blT" hidden>
   <div class="sechead"><h2 id="blT">Tồn đọng</h2><span id="blSub"></span></div>
   <ul class="mlist" id="backlog" aria-label="Việc trễ từ các ngày trước"></ul>
@@ -1044,13 +1044,11 @@ function renderAll(){
   const now=Date.now();
   const arr=[...tasks.values()].filter(t=>!t.deleted&&!t.shop&&(!filter||t.cat===filter)&&(t.status==="todo"||t.status==="doing")&&ts(t.date,t.end)>now)
     .sort((a,b)=>ts(a.date,a.start)-ts(b.date,b.start)||ts(a.date,a.end)-ts(b.date,b.end));
-  const rel=m=>m>=1440?`${Math.floor(m/1440)} ngày${Math.floor(m%1440/60)?` ${Math.floor(m%1440/60)}h`:""}`:m>=60?`${Math.floor(m/60)}h${String(m%60).padStart(2,"0")}`:`${m} phút`;
-  const MAX=40, shown=arr.slice(0,MAX);
-  ul.innerHTML = shown.length ? shown.map(t=>{
-    const s0=ts(t.date,t.start), e0=ts(t.date,t.end), run=s0<=now;
-    const st = run ? `<span class="st cur">còn ${rel(Math.max(1,Math.ceil((e0-now)/60000)))}<small>hạn ${hm(t.end)}</small></span>` : `<span class="st">sau ${rel(Math.max(1,Math.ceil((s0-now)/60000)))}<small>hạn ${hm(t.end)}</small></span>`;
-    return mrow(t,st).replace('<li class="mrow','<li class="mrow'+(run?" cur":""));
-  }).join("")+(arr.length>MAX?`<li class="none">… và ${arr.length-MAX} việc nữa</li>`:"") : `<li class="none">Không có việc nào sắp tới.</li>`;
+  /* chia hai phần: đang diễn ra / sắp tới; mỗi dòng chỉ ghi hạn (giờ + ngày), không ghi số giờ còn lại hay sắp tới */
+  const MAX=40, running=arr.filter(t=>ts(t.date,t.start)<=now), coming=arr.filter(t=>ts(t.date,t.start)>now).slice(0,MAX), more=arr.length-running.length-coming.length;
+  const rowOf=(t,run)=>{ const st=`<span class="st${run?" cur":""}">hạn ${t.end>=1440?"24:00":hm(t.end)}<small>${fmtDM(t.date)}</small></span>`; return mrow(t,st).replace('<li class="mrow','<li class="mrow'+(run?" cur":"")); };
+  const sec=(label,list,run,none)=>`<li class="asub">${label}<span>${list.length?list.length+" việc":""}</span></li>`+(list.length?list.map(t=>rowOf(t,run)).join(""):`<li class="none">${none}</li>`);
+  ul.innerHTML = sec("Công việc đang diễn ra",running,true,"Không có việc đang diễn ra.")+sec("Công việc sắp tới",coming,false,"Không có việc sắp tới.")+(more>0?`<li class="none">… và ${more} việc nữa</li>`:"");
   $("alSub").textContent = arr.length?arr.length+" việc":"";
 }
 function renderPage(){
