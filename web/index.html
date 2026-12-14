@@ -886,7 +886,7 @@ function renderGrp(){
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
     const ro=openGrp==="all"||openGrp==="done", isD=openGrp==="done";
-    h+=`<li class="mrow ${t.status}${ro?" ro":""}${isD?" swr":""}" ${ro&&!isD?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?(isD?`<button class="ck" type="button" data-undo="${esc(t.id)}" aria-label="Bỏ hoàn thành: ${esc(t.title)}">✓</button>`:`<button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Hoàn thành: ${esc(t.title)}"></button>`):(filter?`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`:`<span class="ck ro" aria-hidden="true">${t.status==="done"?"✓":""}</span>`)}
+    h+=`<li class="mrow ${t.status}${ro?" ro":""}${isD?" swr":""}" ${ro&&!isD?"":`data-id="${esc(t.id)}"`} style="--cat:var(${CATS[t.cat].v})">${ro?(isD?`<button class="ck" type="button" data-undo="${esc(t.id)}" aria-label="Bỏ hoàn thành: ${esc(t.title)}">✓</button>`:`<button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Hoàn thành: ${esc(t.title)}"></button>`):`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`}
       <span class="d">${t.chain?`${hm(t.start)} → ${t.end>=1440?"24:00":hm(t.end)} ${fmtDM(t.endDate)}`:`${hm(t.start)}–${t.end>=1440?"24:00":hm(t.end)}`}</span><span class="ti">${esc(t.title)}<small><i></i>${CATS[t.cat].label}${t.chain?` · ${t.chain.length} ngày`:""}</small></span><span class="st">${grpLabel(t)}</span>${isD?`<button class="gdel" type="button" data-gdel="${esc(t.id)}" tabindex="-1" aria-label="Xoá việc đã xong: ${esc(t.title)}">X</button>`:""}</li>`;
   }
   swClose(); $("gList").innerHTML=h;
@@ -933,7 +933,7 @@ function renderList(){
         `<span class="st">${t.status==="todo"?dur(t.end-t.start):STATUS[t.status]}</span>`;
       const sub = showCat ? `<small><i></i>${CATS[t.cat].label}${t.note?" · "+esc(t.note):""}</small>` : (t.note?`<small>${esc(t.note)}</small>`:"");
       h+=`<li class="row ${t.status}${cur?" cur":""}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})${cur?`;--fd:${Math.max(0,Math.min(100,Math.round((nm-t.start)*1000/Math.max(1,t.end-t.start))/10))}`:""}">
-        ${filter?`<button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>`:`<span class="ck ro" aria-hidden="true">${t.status==="done"?"✓":""}</span>`}
+        <button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
         <span class="tm">${hm(t.start)}–${hm(t.end)}</span>
         <span class="ti">${esc(t.title)}${sub}</span>${st}</li>`;
     }
