@@ -1,7 +1,7 @@
 // Way of the Dragon - ban PC portable (Electron). Chay truc tiep file .exe, khong can cai dat.
 // Du lieu (localStorage, token dong bo, cua so) luu canh file .exe trong thu muc "WayOfTheDragon-Data".
 // Giao dien tu cap nhat tu GitHub Pages (giong ban APK): khi co ban moi se tai ve va tu tai lai luc ban khong dang go.
-const { app, BrowserWindow, Menu, shell } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
@@ -19,6 +19,19 @@ const bundled = path.join(__dirname, "web");
 const metaFile = path.join(dataDir, "meta.json");
 const stateFile = path.join(dataDir, "window.json");
 
+function log(m) { try { fs.appendFileSync(path.join(dataDir, "log.txt"), new Date().toISOString() + " " + m + "\n"); } catch (e) { /* bo qua */ } }
+process.on("uncaughtException", e => log("uncaught: " + (e && e.stack || e)));
+process.on("unhandledRejection", e => log("unhandled: " + (e && e.stack || e)));
+
+/** Chep thu muc de quy bang readFileSync/writeFileSync (fs.cpSync khong doc duoc thu muc nam trong file .asar). */
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const name of fs.readdirSync(src)) {
+    const a = path.join(src, name), b = path.join(dst, name);
+    if (fs.statSync(a).isDirectory()) copyDir(a, b); else fs.writeFileSync(b, fs.readFileSync(a));
+  }
+}
+
 function readJson(f, d) { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } }
 function writeJson(f, o) { try { fs.writeFileSync(f, JSON.stringify(o)); } catch (e) { /* bo qua */ } }
 
@@ -27,14 +40,14 @@ function prepareWeb() {
   const meta = readJson(metaFile, {});
   if (meta.appVersion !== app.getVersion() || !fs.existsSync(path.join(webDir, "index.html"))) {
     fs.rmSync(webDir, { recursive: true, force: true });
-    fs.cpSync(bundled, webDir, { recursive: true });
+    copyDir(bundled, webDir);
     delete meta.etag;
     meta.appVersion = app.getVersion();
     writeJson(metaFile, meta);
   }
 }
 
-let win = null, pendingReload = false;
+let win = null, pendingReload = false, entry = path.join(webDir, "index.html");
 
 function createWindow() {
   const st = readJson(stateFile, { width: 1366, height: 820 });
@@ -46,7 +59,8 @@ function createWindow() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   if (st.max) win.maximize();
-  win.loadFile(path.join(webDir, "index.html"));
+  win.loadFile(entry);
+  win.webContents.on("did-fail-load", (e, code, desc, url) => { log("did-fail-load " + code + " " + desc + " " + url); if (entry !== path.join(bundled, "index.html")) { entry = path.join(bundled, "index.html"); win.loadFile(entry); } });
   const save = () => {
     if (!win || win.isDestroyed()) return;
     const max = win.isMaximized(); const b = max ? (readJson(stateFile, {})) : win.getBounds();
@@ -87,6 +101,7 @@ function fetchLatest() {
         try {
           const body = Buffer.concat(chunks);
           if (body.length < 20000 || !body.toString("utf8").includes("</html>")) return resolve(false);
+          if (!fs.existsSync(webDir)) return resolve(false);
           const cur = path.join(webDir, "index.html");
           const same = fs.existsSync(cur) && Buffer.compare(fs.readFileSync(cur), body) === 0;
           if (!same) { fs.writeFileSync(cur + ".tmp", body); fs.renameSync(cur + ".tmp", cur); }
@@ -120,7 +135,9 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
   app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(async () => {
-    prepareWeb(); buildMenu(); createWindow();
+    try { prepareWeb(); } catch (e) { log("prepareWeb: " + (e && e.stack || e)); entry = path.join(bundled, "index.html"); }   // loi chep: chay thang ban di kem
+    try { buildMenu(); createWindow(); }
+    catch (e) { log("startup: " + (e && e.stack || e)); dialog.showErrorBox("Way of the Dragon", "Không khởi động được: " + (e && e.message || e) + "\nChi tiết: " + path.join(dataDir, "log.txt")); app.quit(); return; }
     setTimeout(tick, 3000); setInterval(tick, 60000);
     app.on("activate", () => { if (!win) createWindow(); });
   });
