@@ -925,6 +925,7 @@ function renderList(){
   }
   const sep = () => "";                                  // bỏ dòng "giờ bây giờ" + thanh ngang
   const rows = (arr, showCat) => {
+    arr=[...arr.filter(t=>t.status!=="done"),...arr.filter(t=>t.status==="done")];   // việc đã xong chuyển xuống cuối bảng (giữ thứ tự giờ trong mỗi nhóm)
     let h="", sepDone=!isToday;
     for(const t of arr){
       if(!sepDone && t.start>nm){ h+=sep(); sepDone=true; }
