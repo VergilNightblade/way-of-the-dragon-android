@@ -1146,7 +1146,7 @@ const isPhone=()=>document.documentElement.classList.contains("phone");
 const INC_ID="spend-income";   // dòng 0 "Thu nhập bình quân": một mục cố định (id chung để các thiết bị không bị trùng)
 const incomeOf=()=>{ const t=tasks.get(INC_ID); return t&&!t.deleted?(+t.price||0):0; };
 const fmtMoney=n=>n<0?"-"+fmtPrice(-n):(fmtPrice(n)||"0");
-const spendItems=()=>[...tasks.values()].filter(t=>t.shop&&t.spend&&t.id!==INC_ID&&!t.deleted).sort((a,b)=>(+b.price||0)-(+a.price||0)||(a.ord||0)-(b.ord||0));   // dự toán giảm dần
+const spendItems=()=>[...tasks.values()].filter(t=>t.shop&&t.spend&&t.id!==INC_ID&&!t.deleted).sort((a,b)=>((a.ctype||9)-(b.ctype||9))||(+b.price||0)-(+a.price||0)||(a.ord||0)-(b.ord||0));   // nhóm theo dạng chi phí (Cố định → Linh hoạt → Phát sinh → chưa chọn), trong nhóm dự toán giảm dần
 const spendSum=()=>spendItems().reduce((n,t)=>n+(+t.price||0),0);
 function setSpendTot(n){ const el=$("spendTot"); el.textContent=fmtMoney(n); el.classList.toggle("neg",n<0); }
 const dailyItems=()=>[...tasks.values()].filter(t=>t.shop&&t.daily&&!t.deleted).sort((a,b)=>(a.ord||0)-(b.ord||0));
