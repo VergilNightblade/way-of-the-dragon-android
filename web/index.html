@@ -340,8 +340,12 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .shtab.spend .shx{left:auto;right:-48px}
 .shtab.spend input.pr{width:100%;font-size:14px}
 .shtab.spend tfoot td{border-top:2px solid var(--cat);border-bottom:0;padding:10px 6px;background:color-mix(in oklab,var(--cat) 10%,transparent)}
-.shtab.spend tfoot td:first-child{text-align:right;font:700 12px var(--f-body);letter-spacing:.06em;color:var(--ink)}
+.shtab.spend tfoot td:first-child{text-align:left;padding-left:12px;font:700 12px var(--f-body);letter-spacing:.06em;color:var(--ink)}
 .shtab.spend tfoot td:last-child{text-align:right}
+.spnote{margin:10px 12px 12px;display:grid;gap:5px}
+.spnote label{font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.spnote textarea{width:100%;box-sizing:border-box;min-height:74px;resize:none;overflow:hidden;background:color-mix(in oklab,var(--cat) 6%,var(--bg));color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:400 14px/1.45 var(--f-body)}
+.spnote textarea:focus{outline:none;border-color:var(--t300)}
 .shtab.spend tfoot small{display:block;font:500 10px var(--f-body);letter-spacing:0;color:var(--muted);margin-top:2px}
 .shtab.spend tfoot b.neg{color:var(--bad)}
 .shtab.spend tr.inc td{background:color-mix(in oklab,var(--cat) 7%,transparent);border-bottom:1px solid var(--cat)}
@@ -409,7 +413,8 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
     <div class="shwrap"><table class="shtab st3 spend"><colgroup><col class="c1"><col class="c3"><col class="cg"><col class="c4"></colgroup>
       <thead><tr><th>STT</th><th>Hạng mục</th><th>Dạng chi phí</th><th>Dự toán (VNĐ)</th></tr></thead>
       <tbody id="spendBody"></tbody>
-      <tfoot><tr class="tot"><td colspan="3">SỐ DƯ CÒN LẠI<small>= Thu nhập bình quân − các hạng mục</small></td><td><b id="spendTot">0</b></td></tr></tfoot></table></div>
+      <tfoot><tr class="tot"><td colspan="2">SỐ DƯ CÒN LẠI<small>= Thu nhập bình quân − các hạng mục</small></td><td colspan="2"><b id="spendTot">0</b></td></tr></tfoot></table></div>
+    <div class="spnote"><label for="spendNote">Lưu ý</label><textarea id="spendNote" rows="3" maxlength="1000" placeholder="Ghi lưu ý về bảng chi tiêu hàng tháng…" aria-label="Lưu ý về bảng Chi tiêu hàng tháng"></textarea></div>
   </div>
   <div class="shop" id="workBox" hidden style="--cat:var(--c-work)">
     <div class="shead"><i aria-hidden="true"></i><h3>Công việc Riêng</h3><span id="workCnt"></span></div>
@@ -1148,10 +1153,13 @@ const fmtPrice=n=>n>0?Math.round(n).toLocaleString("en-US"):"";
 /* hai bảng nhập tay cùng kiểu: Mua sắm Cá nhân (trang Việc Cá nhân) và Học Cá nhân (trang Việc Học) */
 /* "Công việc hàng ngày" (chỉ bản APK, trang Tổng quan): danh sách cố định, ô tick chỉ có giá trị trong ngày (doneOn = hôm nay) nên sang ngày mới tự về chưa xong; chỉ mất khi xoá tay */
 const isPhone=()=>document.documentElement.classList.contains("phone");
+const NOTE_ID="spend-note", isMeta=t=>t.id===INC_ID||t.id===NOTE_ID;   // mục cố định của bảng chi tiêu: dòng thu nhập + ô lưu ý
 const INC_ID="spend-income";   // dòng 0 "Thu nhập bình quân": một mục cố định (id chung để các thiết bị không bị trùng)
 const incomeOf=()=>{ const t=tasks.get(INC_ID); return t&&!t.deleted?(+t.price||0):0; };
 const fmtMoney=n=>n<0?"-"+fmtPrice(-n):(fmtPrice(n)||"0");
-const spendItems=()=>[...tasks.values()].filter(t=>t.shop&&t.spend&&t.id!==INC_ID&&!t.deleted).sort((a,b)=>((a.ctype||9)-(b.ctype||9))||(+b.price||0)-(+a.price||0)||(a.ord||0)-(b.ord||0));   // nhóm theo dạng chi phí (Cố định → Linh hoạt → Phát sinh → chưa chọn), trong nhóm dự toán giảm dần
+const spendItems=()=>[...tasks.values()].filter(t=>t.shop&&t.spend&&!isMeta(t)&&!t.deleted).sort((a,b)=>((a.ctype||9)-(b.ctype||9))||(+b.price||0)-(+a.price||0)||(a.ord||0)-(b.ord||0));   // nhóm theo dạng chi phí (Cố định → Linh hoạt → Phát sinh → chưa chọn), trong nhóm dự toán giảm dần
+const noteOf=()=>{ const t=tasks.get(NOTE_ID); return t&&!t.deleted?String(t.note||""):""; };
+function saveNote(){ if(!ready) return; const v=$("spendNote").value.slice(0,1000); if(v===noteOf()) return; saveShop({id:NOTE_ID,date:"",title:"Lưu ý chi tiêu",start:0,end:1,cat:"personal",status:"todo",note:v,shop:1,spend:1,price:0,ord:0,code:"",prio:0,deleted:false}); }
 const spendSum=()=>spendItems().reduce((n,t)=>n+(+t.price||0),0);
 function setSpendTot(n){ const el=$("spendTot"); el.textContent=fmtMoney(n); el.classList.toggle("neg",n<0); }
 const dailyItems=()=>[...tasks.values()].filter(t=>t.shop&&t.daily&&!t.deleted).sort((a,b)=>(a.ord||0)-(b.ord||0));
@@ -1189,6 +1197,7 @@ function renderBox(cat,force){
     <td><div class="sk"><input class="pr" type="text" inputmode="numeric" autocomplete="off" data-f="price" value="${fmtPrice(t.price)}" placeholder="0" aria-label="Dự toán (VNĐ)"><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
     +`<tr class="add"><td><button class="plus" type="button" id="spendAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="3"></td></tr>`;
     swClose(); for(const ta of $(m.body).querySelectorAll("textarea")) fitTa(ta);
+    { const nt=$("spendNote"); if(document.activeElement!==nt){ nt.value=noteOf(); fitTa(nt); } }
     shopCount(); return;
   }
   if(cat==="study"||cat==="work"){
@@ -1246,6 +1255,7 @@ onBodies("change",e=>{
   if(f==="prio"){ saveShop({...t,prio:+e.target.value||0}); renderShop(true); }
   if(f==="ctype"){ saveShop({...t,ctype:+e.target.value||0}); renderShop(true); }
 });
+{ let nT=0; const nt=$("spendNote"); nt.addEventListener("input",()=>{ fitTa(nt); clearTimeout(nT); nT=setTimeout(saveNote,700); }); nt.addEventListener("change",()=>{ clearTimeout(nT); saveNote(); }); nt.addEventListener("blur",()=>{ clearTimeout(nT); saveNote(); }); }
 onBodies("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá: bám ngón tay, có lực cản ở cuối, vuốt nhanh cũng mở/đóng */
 function swClose(){ if(swOpen){ swOpen.style.transform=""; swOpen.style.removeProperty("--p"); swOpen.classList.remove("sw-open"); swOpen=null; } }
