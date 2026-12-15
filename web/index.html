@@ -94,7 +94,6 @@ html.desk[data-cols="1"] .colL,html.desk[data-cols="1"] .colR{position:static;ma
 html.desk .phead{flex-direction:row;align-items:center;gap:16px;padding:16px 20px}
 html.desk .phead h1{font-size:26px}
 html.desk .phead p{margin-left:auto}
-html.desk .mbtn{left:24px;bottom:calc(24px + var(--tokh))}
 html.desk .drawer{left:24px;top:84px;bottom:auto;width:300px;max-height:calc((100vh - 110px - var(--tokh)) / var(--z,1))}
 html.desk .modal{align-items:center;padding:24px}
 html.desk .dlg{border-radius:20px;width:min(560px,100%);max-height:calc((100vh - 48px) / var(--z,1));padding:24px}
@@ -463,8 +462,14 @@ html:is(.phone,.desk) .pbar button:active{background:color-mix(in oklab,var(--ca
 html.desk .pbar{width:min(460px,38vw);height:42px;margin-left:auto;flex:none}
 html.desk .pbar button{font-size:15px;transition:background .15s}
 html.desk .pbar button:hover{background:color-mix(in oklab,var(--cat) 16%,#04100e);color:#fff}
-html:is(.phone,.desk) .mbtn{display:none}
-html.phone .drawer{left:12px;bottom:calc(16px + var(--tokh) + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 24px));max-height:calc((100dvh - 190px) / var(--z,1))}
+.top .mbtn{position:static;flex:none;width:42px;height:42px;border-radius:13px;margin-left:10px;gap:4px;box-shadow:none;background:rgba(0,0,0,.34);border:1px solid rgba(77,182,172,.3)}
+.top .mbtn span{width:18px;height:2.5px}
+.top .mbtn[aria-expanded="true"]{background:var(--t800)}
+.top .mbtn[aria-expanded="true"] span:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
+.top .mbtn[aria-expanded="true"] span:nth-child(3){transform:translateY(-6.5px) rotate(-45deg)}
+html:is(.phone,.desk) .drawer{left:auto;right:12px;bottom:auto;top:var(--dtop,100px);transform-origin:top right}
+html.desk .drawer{right:24px}
+html.phone .drawer{width:min(300px,calc(100vw - 24px));max-height:calc((100dvh - var(--dtop,100px) - 56px) / var(--z,1))}
 html.phone .page{padding-bottom:calc(24px + var(--tokh) + env(safe-area-inset-bottom))}
 .tokbn{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--bad);border-radius:14px;background:color-mix(in oklab,var(--bad) 14%,var(--surface));display:grid;gap:6px;font-size:14px;line-height:1.35}
 .tokbn[hidden]{display:none}.tokbn b{color:var(--bad)}.tokbn span{color:var(--ink)}
@@ -1351,6 +1356,7 @@ $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeDlg(); }
 function setDrawer(open,quiet){
   $("drawer").classList.toggle("open",open); $("drawer").setAttribute("aria-hidden",String(!open)); $("scrim").hidden=!open;
   $("menuBtn").setAttribute("aria-expanded",String(open));
+  if(open){ const h=document.querySelector(".top"); if(h) document.documentElement.style.setProperty("--dtop",(h.offsetHeight+6)+"px"); }
   if(open) probeUpd();
   if(open) setTimeout(()=>{ const c=$("dnav").querySelector('[aria-current="true"]')||$("dnav").querySelector("button"); c&&c.focus(); },60); else if(!quiet) $("menuBtn").focus();
 }
@@ -1387,7 +1393,8 @@ $("syActs").addEventListener("click",e=>{
 }
 $("menuBtn").addEventListener("click",()=>setDrawer(!$("drawer").classList.contains("open")));
 $("scrim").addEventListener("click",()=>setDrawer(false));
-$("homeBtn").addEventListener("click",()=>setDrawer(!$("drawer").classList.contains("open")));   // APK: logo mở menu; thanh 3 phần ở dưới thay nút menu
+$("homeBtn").addEventListener("click",()=>{ setDrawer(false,true); go(null); });   // logo chỉ có một việc: về trang chính (Tổng quan)
+{ const tr=document.querySelector(".top .trow"); if(tr) tr.appendChild($("menuBtn")); }   // nút menu nằm ở góc phải header
 if(document.documentElement.classList.contains("desk")){ const tr=document.querySelector(".top .trow"); tr.insertBefore($("pbar"),tr.querySelector(".when")); }   // laptop: thanh nằm giữa header, cùng hàng với tên app và đồng hồ
 $("pbar").addEventListener("click",e=>{ const b=e.target.closest("[data-pcat]"); if(!b) return; setDrawer(false,true); go(filter===b.dataset.pcat?null:b.dataset.pcat); });   // bấm lại mục đang mở → về Tổng quan
 $("dnav").addEventListener("click",e=>{ const b=e.target.closest("[data-dcat]"); if(!b) return; setDrawer(false,true); go(b.dataset.dcat); });
