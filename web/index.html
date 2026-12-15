@@ -1133,7 +1133,7 @@ const fmtPrice=n=>n>0?Math.round(n).toLocaleString("en-US"):"";
 /* hai bảng nhập tay cùng kiểu: Mua sắm Cá nhân (trang Việc Cá nhân) và Học Cá nhân (trang Việc Học) */
 /* "Công việc hàng ngày" (chỉ bản APK, trang Tổng quan): danh sách cố định, ô tick chỉ có giá trị trong ngày (doneOn = hôm nay) nên sang ngày mới tự về chưa xong; chỉ mất khi xoá tay */
 const isPhone=()=>document.documentElement.classList.contains("phone");
-const spendItems=()=>[...tasks.values()].filter(t=>t.shop&&t.spend&&!t.deleted).sort((a,b)=>(a.ord||0)-(b.ord||0));
+const spendItems=()=>[...tasks.values()].filter(t=>t.shop&&t.spend&&!t.deleted).sort((a,b)=>(+b.price||0)-(+a.price||0)||(a.ord||0)-(b.ord||0));   // dự toán giảm dần
 const spendSum=()=>spendItems().reduce((n,t)=>n+(+t.price||0),0);
 const dailyItems=()=>[...tasks.values()].filter(t=>t.shop&&t.daily&&!t.deleted).sort((a,b)=>(a.ord||0)-(b.ord||0));
 const dailyDone=t=>t.doneOn===today();
@@ -1218,7 +1218,7 @@ onBodies("input",e=>{
 onBodies("change",e=>{
   const {t}=shopRow(e); if(!t) return; const f=e.target.dataset.f; if(!f) return;
   if(f==="title") saveShop({...t,title:e.target.value.trim()});
-  if(f==="price") saveShop({...t,price:+e.target.value.replace(/\D/g,"")||0});
+  if(f==="price"){ saveShop({...t,price:+e.target.value.replace(/\D/g,"")||0}); if(t.spend) setTimeout(()=>renderShop(false),0); }   // bảng chi tiêu: xếp lại giảm dần khi rời ô (không xếp lúc đang gõ)
   if(f==="code") saveShop({...t,code:e.target.value.trim()});          // xếp lại khi rời khỏi ô (tránh dòng nhảy đi khi đang gõ)
   if(f==="prio"){ saveShop({...t,prio:+e.target.value||0}); renderShop(true); }
 });
