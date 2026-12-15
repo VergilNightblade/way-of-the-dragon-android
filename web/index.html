@@ -332,7 +332,12 @@ html.phone .shtab input,html.phone .shtab textarea{padding-left:3px;padding-righ
 .shtab tr.done input,.shtab tr.done textarea,.shtab tr.done select{color:var(--muted);text-decoration:line-through}
 .shtab tr.fade{opacity:0}
 .shtab .add td{border-bottom:0}
+.shtab .cg{width:25%}html.desk .shtab .cg{width:130px}
+.shtab.spend select.ct{font:600 12px var(--f-body);padding:6px 2px}
+.shtab.spend select.ct1{color:var(--accent)}.shtab.spend select.ct2{color:#e0a030}.shtab.spend select.ct3{color:var(--bad)}
 .shtab.spend td:last-child{position:relative}
+.shtab.spend th:nth-child(3),.shtab.spend td:nth-child(3){text-align:center}
+.shtab.spend th:last-child{text-align:right;padding-right:8px}
 .shtab.spend .shx{left:auto;right:-48px}
 .shtab.spend input.pr{width:100%;font-size:14px}
 .shtab.spend tfoot td{border-top:2px solid var(--cat);border-bottom:0;padding:10px 6px;background:color-mix(in oklab,var(--cat) 10%,transparent)}
@@ -402,10 +407,10 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
   </div>
   <div class="shop" id="spendBox" hidden>
     <div class="shead"><i aria-hidden="true"></i><h3>Chi tiêu hàng tháng</h3><span id="spendCnt"></span></div>
-    <div class="shwrap"><table class="shtab st3 spend"><colgroup><col class="c1"><col class="c3"><col class="c4"></colgroup>
-      <thead><tr><th>STT</th><th>Hạng mục</th><th>Dự toán (VNĐ)</th></tr></thead>
+    <div class="shwrap"><table class="shtab st3 spend"><colgroup><col class="c1"><col class="c3"><col class="cg"><col class="c4"></colgroup>
+      <thead><tr><th>STT</th><th>Hạng mục</th><th>Dạng chi phí</th><th>Dự toán (VNĐ)</th></tr></thead>
       <tbody id="spendBody"></tbody>
-      <tfoot><tr class="tot"><td colspan="2">TỔNG DỰ TOÁN<small>= Thu nhập bình quân − các hạng mục</small></td><td><b id="spendTot">0</b></td></tr></tfoot></table></div>
+      <tfoot><tr class="tot"><td colspan="3">TỔNG DỰ TOÁN<small>= Thu nhập bình quân − các hạng mục</small></td><td><b id="spendTot">0</b></td></tr></tfoot></table></div>
   </div>
   <div class="shop" id="workBox" hidden style="--cat:var(--c-work)">
     <div class="shead"><i aria-hidden="true"></i><h3>Công việc Riêng</h3><span id="workCnt"></span></div>
@@ -705,7 +710,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(
 const today = () => dstr(new Date());
 const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"").slice(0,140),start:Math.max(0,Math.min(1439,+t.start|0)),
   end:Math.max(1,Math.min(1440,+t.end|0)),cat:CATS[t.cat]?t.cat:"personal",status:STATUS[t.status]?t.status:"todo",
-  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0,...(t.spend?{spend:1}:{}),...(t.daily?{daily:1,doneOn:/^\d{4}-\d{2}-\d{2}$/.test(t.doneOn||"")?t.doneOn:""}:{})}:{})});
+  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0,...(t.spend?{spend:1,...([1,2,3].includes(+t.ctype)?{ctype:+t.ctype}:{})}:{}),...(t.daily?{daily:1,doneOn:/^\d{4}-\d{2}-\d{2}$/.test(t.doneOn||"")?t.doneOn:""}:{})}:{})});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
 /* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
@@ -1133,7 +1138,7 @@ const shopCmp=(a,b)=>{ const ca=(a.code||"").trim(), cb=(b.code||"").trim();
   if(ca!==cb){ if(!ca) return 1; if(!cb) return -1; const c=ca.localeCompare(cb,"vi",{numeric:true,sensitivity:"base"}); if(c) return c; }
   const pa=a.prio||9, pb=b.prio||9; if(pa!==pb) return pa-pb; return (a.ord||0)-(b.ord||0); };
 const shopItems=(cat="personal")=>{ const a=[...tasks.values()].filter(t=>t.shop&&!t.daily&&!t.spend&&!t.deleted&&t.cat===cat); return [...a.filter(t=>t.status!=="done").sort(shopCmp),...a.filter(t=>t.status==="done").sort(shopCmp)]; };
-const PRIO=["","I","II","III"];
+const PRIO=["","I","II","III"], CTYPE=["","Cố định","Linh hoạt","Phát sinh"];
 const fmtPrice=n=>n>0?Math.round(n).toLocaleString("en-US"):"";
 /* hai bảng nhập tay cùng kiểu: Mua sắm Cá nhân (trang Việc Cá nhân) và Học Cá nhân (trang Việc Học) */
 /* "Công việc hàng ngày" (chỉ bản APK, trang Tổng quan): danh sách cố định, ô tick chỉ có giá trị trong ngày (doneOn = hôm nay) nên sang ngày mới tự về chưa xong; chỉ mất khi xoá tay */
@@ -1170,13 +1175,14 @@ function renderBox(cat,force){
     shopCount(); return;
   }
   if(cat==="spend"){
-    $(m.body).innerHTML=`<tr class="inc" data-inc="1"><td><span class="n">0</span></td><td><span class="incl">Thu nhập bình quân</span></td>
+    $(m.body).innerHTML=`<tr class="inc" data-inc="1"><td><span class="n">0</span></td><td><span class="incl">Thu nhập bình quân</span></td><td></td>
     <td><input class="pr" type="text" inputmode="numeric" autocomplete="off" data-f="price" value="${fmtPrice(incomeOf())}" placeholder="0" aria-label="Thu nhập bình quân (VNĐ)"></td></tr>`
     +a.map((t,i)=>`<tr data-id="${t.id}">
     <td><span class="n">${i+1}</span></td>
     <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Hạng mục" placeholder="Hạng mục chi tiêu">${esc(t.title)}</textarea></td>
+    <td><select class="pri ct ct${t.ctype||0}" data-f="ctype" aria-label="Dạng chi phí">${CTYPE.map((l,v)=>`<option value="${v}"${(t.ctype||0)===v?" selected":""}>${l||"—"}</option>`).join("")}</select></td>
     <td><div class="sk"><input class="pr" type="text" inputmode="numeric" autocomplete="off" data-f="price" value="${fmtPrice(t.price)}" placeholder="0" aria-label="Dự toán (VNĐ)"><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
-    +`<tr class="add"><td><button class="plus" type="button" id="spendAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="2"></td></tr>`;
+    +`<tr class="add"><td><button class="plus" type="button" id="spendAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="3"></td></tr>`;
     swClose(); for(const ta of $(m.body).querySelectorAll("textarea")) fitTa(ta);
     shopCount(); return;
   }
@@ -1233,6 +1239,7 @@ onBodies("change",e=>{
   if(f==="price"){ saveShop({...t,price:+e.target.value.replace(/\D/g,"")||0}); if(t.spend) setTimeout(()=>renderShop(false),0); }   // bảng chi tiêu: xếp lại giảm dần khi rời ô (không xếp lúc đang gõ)
   if(f==="code") saveShop({...t,code:e.target.value.trim()});          // xếp lại khi rời khỏi ô (tránh dòng nhảy đi khi đang gõ)
   if(f==="prio"){ saveShop({...t,prio:+e.target.value||0}); renderShop(true); }
+  if(f==="ctype"){ saveShop({...t,ctype:+e.target.value||0}); renderShop(true); }
 });
 onBodies("keydown",e=>{ if(e.key==="Enter"&&e.target.tagName==="TEXTAREA"){ e.preventDefault(); e.target.blur(); } });
 /* kéo dòng sang trái (theo phương ngang) để hiện nút X xoá: bám ngón tay, có lực cản ở cuối, vuốt nhanh cũng mở/đóng */
