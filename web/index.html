@@ -145,7 +145,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 </style>
 <div class="page">
 <header class="top">
-  <div class="trow"><button class="logobtn" id="homeBtn" type="button" aria-label="Về trang menu"><img class="logo" src="logo.png" alt="" width="44" height="44"></button><span class="brand sub" id="brand"><span class="b1">Way of the Dragon</span><span class="b2" id="brandCat"></span></span><div class="when"><span class="clk" id="clk">--:--:--</span><span class="dt" id="clkDate">&nbsp;</span></div></div>
+  <div class="trow"><button class="logobtn" id="homeBtn" type="button" aria-label="Về trang Tổng quan"><img class="logo" src="logo.png" alt="" width="44" height="44"></button><span class="brand sub" id="brand"><span class="b1">Way of the Dragon</span><span class="b2" id="brandCat"></span></span><div class="when"><span class="clk" id="clk">--:--:--</span><span class="dt" id="clkDate">&nbsp;</span></div></div>
   <nav class="pbar" id="pbar" aria-label="Chuyển trang hạng mục">
     <button type="button" data-pcat="work" style="--cat:var(--c-work)"><i></i>Công ty</button>
     <button type="button" data-pcat="study" style="--cat:var(--c-study)"><i></i>Học</button>
@@ -748,8 +748,7 @@ let filter = null;   // hạng mục của trang đang mở, null = trang Tổng
 const SLUG = {work:"viec-cong-ty", study:"viec-hoc", personal:"viec-ca-nhan"};
 const BY_SLUG = Object.fromEntries(Object.entries(SLUG).map(([k,v])=>[v,k]));
 const go = k => { const h = k ? SLUG[k] : "tong-quan"; if(location.hash.slice(1)===h) applyRoute(); else location.hash = h; };
-const HOME_HASH = "menu";
-function applyRoute(){ const h=location.hash.slice(1); if(h===HOME_HASH){ showHome(); return; } hideHome(); filter = BY_SLUG[h] || null; render(); window.scrollTo(0,0); }
+function applyRoute(){ const h=location.hash.slice(1); hideHome(); filter = BY_SLUG[h] || null; render(); window.scrollTo(0,0); }
 window.addEventListener("hashchange", applyRoute);
 const STATUS = {todo:"Chưa làm",doing:"Đang làm",done:"Xong",skip:"Bỏ qua"};
 const WD = ["CN","T2","T3","T4","T5","T6","T7"];
@@ -1445,7 +1444,7 @@ $("syActs").addEventListener("click",e=>{
 }
 $("scrim").addEventListener("click",()=>setDrawer(false));
 $("setClose").addEventListener("click",()=>setDrawer(false));
-$("homeBtn").addEventListener("click",()=>{ setDrawer(false,true); if(location.hash.slice(1)===HOME_HASH) showHome(); else location.hash=HOME_HASH; });   // logo chỉ có một việc: về trang menu chính
+$("homeBtn").addEventListener("click",()=>{ setDrawer(false,true); go(null); });   // logo chỉ có một việc: về trang chính (Tổng quan)
 if(document.documentElement.classList.contains("desk")){ const tr=document.querySelector(".top .trow"); tr.insertBefore($("pbar"),tr.querySelector(".when")); }   // laptop: thanh nằm giữa header, cùng hàng với tên app và đồng hồ
 $("pbar").addEventListener("click",e=>{ const b=e.target.closest("[data-pcat]"); if(!b) return; setDrawer(false,true); go(filter===b.dataset.pcat?null:b.dataset.pcat); });   // bấm lại mục đang mở → về Tổng quan
 document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(!$("modal").hidden) closeDlg(); else if(!$("gModal").hidden) closeGroup(); else if($("drawer").classList.contains("open")) setDrawer(false); });
@@ -1689,7 +1688,7 @@ window.addEventListener("keydown",e=>{
   else if(/^[1-9]$/.test(e.key)&&+e.key<=hBtns.length){ e.preventDefault(); hSelect(+e.key-1,true); }
 },true);
 setInterval(()=>{ if(homeOn()) homeCounts(); },20000);   // số việc cập nhật khi dữ liệu đồng bộ về
-if(!location.hash.slice(1)||location.hash.slice(1)===HOME_HASH){ try{ history.replaceState(null,"","#"+HOME_HASH); }catch(e){ location.hash=HOME_HASH; } showHome(); }   // mở app: vào trang menu trước
+if(!location.hash.slice(1)) showHome();   // chỉ khi mở lại phần mềm: hiện trang menu một lần; vào trang rồi thì không quay lại menu nữa
 initCloud();
 </script>
 </body>
