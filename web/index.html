@@ -1179,7 +1179,7 @@ function renderAll(){
 }
 function renderPage(){
   for(const b of document.querySelectorAll("#pbar [data-pcat]")) b.setAttribute("aria-current",String(!dragonPg&&filter===b.dataset.pcat));
-  if(dragonPg){ $("brand").classList.add("sub"); $("brandCat").textContent="Dragon"; document.title="Way of the Dragon"; return; }
+  if(dragonPg){ $("brand").classList.add("sub"); $("brandCat").textContent="Dragon's Essense"; document.title="Way of the Dragon"; return; }
   const onCat=!!filter;
   $("pageHead").hidden=!onCat; $("stAdd").hidden=!(onCat&&document.documentElement.classList.contains("phone")); $("wkSec").hidden=onCat; $("catSec").hidden=onCat; $("backlogSec").hidden=!onCat;
   $("lsT").textContent = onCat ? "Việc trong ngày" : "Danh sách việc";
