@@ -581,8 +581,9 @@ body.home-on .home{display:flex}
 .hero .orn::before,.hero .orn::after{content:"";flex:0 1 clamp(14px,6vw,70px);height:1px;background:linear-gradient(90deg,transparent,var(--line2))}
 .hero .orn::after{background:linear-gradient(270deg,transparent,var(--line2))}
 .hero .orn b{width:7px;height:7px;transform:rotate(45deg);background:var(--t300);box-shadow:0 0 10px var(--t300);flex:none}
+.home nav{width:min(400px,100%)}
 .hmenu{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;width:min(400px,100%)}
-.hmenu button{position:relative;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px;padding:12px 44px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(90deg,rgba(13,21,19,.9),rgba(13,21,19,.45));color:var(--muted);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .2s,background .25s,color .2s,box-shadow .25s;overflow:hidden;font-family:inherit;cursor:pointer}
+.hmenu button{position:relative;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px;padding:17px 44px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(90deg,rgba(13,21,19,.9),rgba(13,21,19,.45));color:var(--muted);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .2s,background .25s,color .2s,box-shadow .25s;overflow:hidden;font-family:inherit;cursor:pointer}
 .hmenu button::before{content:"";position:absolute;left:20px;top:50%;width:0;height:0;border-style:solid;border-width:7px 0 7px 11px;border-color:transparent transparent transparent var(--t200);translate:-14px -50%;opacity:0;transition:translate .25s cubic-bezier(.2,.8,.2,1),opacity .2s;filter:drop-shadow(0 0 6px var(--t300))}
 .hmenu button::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(178,223,219,.22) 50%,transparent 70%);translate:-120% 0;pointer-events:none}
 .hmenu .no{font-family:"Cinzel",Georgia,serif;font-weight:700;font-size:clamp(17px,4.6vw,21px);letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;color:inherit;white-space:nowrap}
@@ -595,7 +596,7 @@ body.home-on .home{display:flex}
 @keyframes hswipe{0%,35%{translate:-120% 0}100%{translate:120% 0}}
 .hmenu button:active{transform:translateX(8px) scale(.985)}
 .hmenu button:focus-visible{outline:2px solid var(--t200);outline-offset:3px}
-@media (max-width:520px){.hero .orn::before,.hero .orn::after{display:none}.hmenu button{padding:12px 38px}.hmenu button[aria-current="true"]{transform:translateX(4px)}.hero .the{letter-spacing:.45em}}
+@media (max-width:520px){.hero .orn::before,.hero .orn::after{display:none}.hmenu button{padding:16px 38px}.hmenu button[aria-current="true"]{transform:translateX(4px)}.hero .the{letter-spacing:.45em}}
 @media (prefers-reduced-motion:reduce){.embers{display:none}.hero h1,.hmark,.hmenu button::before,.hmenu button::after{animation:none!important}}
 body.entering .page{animation:henter .45s ease both}
 @keyframes henter{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
@@ -610,11 +611,11 @@ body.entering .page{animation:henter .45s ease both}
   </header>
   <nav aria-label="Chọn trang">
     <ul class="hmenu" id="hmenu">
-      <li><button type="button" data-hgo="" aria-current="true"><span class="no">Overview</span><span class="nm" id="hmAll">Tổng quan</span></button></li>
-      <li><button type="button" data-hgo="work" aria-current="false"><span class="no">Company</span><span class="nm" id="hmWork">Việc Công ty</span></button></li>
-      <li><button type="button" data-hgo="study" aria-current="false"><span class="no">Study</span><span class="nm" id="hmStudy">Việc Học</span></button></li>
-      <li><button type="button" data-hgo="personal" aria-current="false"><span class="no">Personal</span><span class="nm" id="hmPersonal">Việc Cá nhân</span></button></li>
-      <li><button type="button" data-hgo="settings" aria-current="false"><span class="no">Settings</span><span class="nm">Nhắc việc · quyền chạy ngầm</span></button></li>
+      <li><button type="button" data-hgo="" aria-current="true"><span class="no">Overview</span></button></li>
+      <li><button type="button" data-hgo="work" aria-current="false"><span class="no">Company</span></button></li>
+      <li><button type="button" data-hgo="study" aria-current="false"><span class="no">Study</span></button></li>
+      <li><button type="button" data-hgo="personal" aria-current="false"><span class="no">Personal</span></button></li>
+      <li><button type="button" data-hgo="settings" aria-current="false"><span class="no">Settings</span></button></li>
     </ul>
   </nav>
 </section>
@@ -1651,13 +1652,6 @@ if(document.documentElement.classList.contains("desk")){
 const homeOn = () => document.body.classList.contains("home-on");
 if(!REMIND){ const li=document.querySelector('#hmenu [data-hgo="settings"]'); li&&li.closest("li").remove(); }   // Cài đặt chỉ có trên APK (nhắc việc, chạy ngầm)
 const hBtns = [...document.querySelectorAll("#hmenu button")]; let hSel = 0;
-function homeCounts(){
-  const list=dayTasks(today()), line=(arr)=>{ const open=arr.filter(t=>t.status!=="done"&&t.status!=="skip").length; return arr.length?(open?open+" việc còn lại hôm nay":"hôm nay đã xong hết"):"hôm nay chưa có việc"; };
-  $("hmAll").textContent="Tổng quan · "+line(list);
-  $("hmWork").textContent="Việc Công ty · "+line(list.filter(t=>t.cat==="work"));
-  $("hmStudy").textContent="Việc Học · "+line(list.filter(t=>t.cat==="study"));
-  $("hmPersonal").textContent="Việc Cá nhân · "+line(list.filter(t=>t.cat==="personal"));
-}
 function hSelect(i, focus){
   hSel=(i+hBtns.length)%hBtns.length;
   hBtns.forEach((b,k)=>b.setAttribute("aria-current",k===hSel?"true":"false"));
@@ -1666,7 +1660,7 @@ function hSelect(i, focus){
 function showHome(){
   if(typeof setDrawer==="function") setDrawer(false,true);
   document.body.classList.add("home-on"); document.querySelector(".page").inert=true;
-  homeCounts(); hSelect(0,false); setTimeout(()=>{ if(homeOn()) hBtns[hSel].focus({preventScroll:true}); },60);
+  hSelect(0,false); setTimeout(()=>{ if(homeOn()) hBtns[hSel].focus({preventScroll:true}); },60);
 }
 function hideHome(){
   if(!homeOn()) return;
@@ -1688,7 +1682,6 @@ window.addEventListener("keydown",e=>{
   else if(e.key==="Enter"||e.key===" "){ e.preventDefault(); e.stopPropagation(); enterPage(hBtns[hSel].dataset.hgo); }
   else if(/^[1-9]$/.test(e.key)&&+e.key<=hBtns.length){ e.preventDefault(); hSelect(+e.key-1,true); }
 },true);
-setInterval(()=>{ if(homeOn()) homeCounts(); },20000);   // số việc cập nhật khi dữ liệu đồng bộ về
 if(!location.hash.slice(1)) showHome();   // chỉ khi mở lại phần mềm: hiện trang menu một lần; vào trang rồi thì không quay lại menu nữa
 initCloud();
 </script>
