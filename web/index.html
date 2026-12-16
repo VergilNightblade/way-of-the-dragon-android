@@ -64,7 +64,6 @@ button,input,select,textarea{font:inherit;color:inherit}:focus-visible{outline:2
 /* ---------- điện thoại (APK) ---------- */
 html.phone .page{max-width:none}
 html.phone .catpick button{font-size:13px;gap:5px}
-html.phone .drawer{max-height:calc((100dvh - 130px) / var(--z,1))}
 /* ---------- laptop (web) ---------- */
 html.desk body{font-size:15px}
 html.desk .page{max-width:1600px;padding:0 32px 40px;gap:22px}
@@ -94,7 +93,6 @@ html.desk[data-cols="1"] .colL,html.desk[data-cols="1"] .colR{position:static;ma
 html.desk .phead{flex-direction:row;align-items:center;gap:16px;padding:16px 20px}
 html.desk .phead h1{font-size:26px}
 html.desk .phead p{margin-left:auto}
-html.desk .drawer{left:24px;top:84px;bottom:auto;width:300px;max-height:calc((100vh - 110px - var(--tokh)) / var(--z,1))}
 html.desk .modal{align-items:center;padding:24px}
 html.desk .dlg{border-radius:20px;width:min(560px,100%);max-height:calc((100vh - 48px) / var(--z,1));padding:24px}
 html.desk .gdlg{padding:0;width:min(680px,100%)}
@@ -144,14 +142,6 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .sechead{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px}
 .sechead span{font-size:13px;color:var(--muted)}
 #lsT{scroll-margin-top:90px}
-.mbtn{position:fixed;left:max(20px,calc(50% - 220px));bottom:calc(20px + var(--tokh) + env(safe-area-inset-bottom));z-index:32;width:58px;height:58px;border-radius:18px;border:1px solid color-mix(in oklab,var(--t300) 35%,transparent);background:var(--strong);cursor:pointer;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;box-shadow:0 6px 18px rgba(0,0,0,.6)}
-.mbtn span{display:block;width:22px;height:2.5px;border-radius:2px;background:var(--onstrong);transition:transform .2s,opacity .2s}
-.mbtn[aria-expanded="true"]{background:var(--t800)}
-.mbtn[aria-expanded="true"] span{background:var(--onstrong)}
-.mbtn[aria-expanded="true"] span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
-.mbtn[aria-expanded="true"] span:nth-child(2){opacity:0}
-.mbtn[aria-expanded="true"] span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
 </style>
 <div class="page">
 <header class="top">
@@ -199,7 +189,6 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
   <p id="pageSub"></p>
 </section>
 <section aria-label="Việc đang diễn ra" id="now" class="now" hidden></section>
-<button class="mbtn" id="menuBtn" type="button" aria-label="Mở menu hạng mục" aria-controls="drawer" aria-expanded="false"><span></span><span></span><span></span></button>
 <footer class="tokf" id="tokf" aria-label="Hạn token GitHub"><span id="tokLine">—</span></footer>
 
 <style>
@@ -467,14 +456,6 @@ html:is(.phone,.desk) .pbar button:active{background:color-mix(in oklab,var(--ca
 html.desk .pbar{width:min(460px,38vw);height:42px;margin-left:auto;flex:none}
 html.desk .pbar button{font-size:15px;transition:background .15s}
 html.desk .pbar button:hover{background:color-mix(in oklab,var(--cat) 16%,#04100e);color:#fff}
-.top .mbtn{position:static;flex:none;width:42px;height:42px;border-radius:13px;margin-left:10px;gap:4px;box-shadow:none;background:rgba(0,0,0,.34);border:1px solid rgba(77,182,172,.3)}
-.top .mbtn span{width:18px;height:2.5px}
-.top .mbtn[aria-expanded="true"]{background:var(--t800)}
-.top .mbtn[aria-expanded="true"] span:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
-.top .mbtn[aria-expanded="true"] span:nth-child(3){transform:translateY(-6.5px) rotate(-45deg)}
-html:is(.phone,.desk) .drawer{left:auto;right:12px;bottom:auto;top:var(--dtop,100px);transform-origin:top right}
-html.desk .drawer{right:24px}
-html.phone .drawer{width:min(300px,calc(100vw - 24px));max-height:calc((100dvh - var(--dtop,100px) - 56px) / var(--z,1))}
 html.phone .page{padding-bottom:calc(24px + var(--tokh) + env(safe-area-inset-bottom))}
 .tokbn{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--bad);border-radius:14px;background:color-mix(in oklab,var(--bad) 14%,var(--surface));display:grid;gap:6px;font-size:14px;line-height:1.35}
 .tokbn[hidden]{display:none}.tokbn b{color:var(--bad)}.tokbn span{color:var(--ink)}
@@ -518,13 +499,12 @@ html.phone .page{padding-bottom:calc(24px + var(--tokh) + env(safe-area-inset-bo
 .err{font-size:13px;color:var(--bad)}
 </style>
 <style>
-.scrim{position:fixed;inset:0;z-index:30;background:color-mix(in oklab,#000 55%,transparent)}
+.scrim{position:fixed;inset:0;z-index:80;background:color-mix(in oklab,#000 55%,transparent)}
 .scrim[hidden]{display:none}
-.drawer{position:fixed;left:max(20px,calc(50% - 220px));bottom:calc(88px + var(--tokh) + env(safe-area-inset-bottom));z-index:31;width:min(250px,calc(100vw - 40px));background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;
- display:flex;flex-direction:column;transform-origin:bottom left;transform:scale(.9) translateY(10px);opacity:0;visibility:hidden;transition:transform .18s ease,opacity .18s ease,visibility 0s .18s;box-shadow:0 12px 34px rgba(0,0,0,.7)}
-.drawer.open{transform:none;opacity:1;visibility:visible;transition:transform .18s ease,opacity .18s ease}
+.drawer{position:fixed;left:50%;top:50%;z-index:81;width:min(380px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;
+ display:flex;flex-direction:column;transform-origin:center;transform:translate(-50%,-47%) scale(.96);opacity:0;visibility:hidden;transition:transform .18s ease,opacity .18s ease,visibility 0s .18s;box-shadow:0 12px 34px rgba(0,0,0,.7)}
+.drawer.open{transform:translate(-50%,-50%);opacity:1;visibility:visible;transition:transform .18s ease,opacity .18s ease}
 .dnav{list-style:none;margin:0;padding:6px 8px 8px;display:flex;flex-direction:column;gap:2px}
-html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
 .dupd{padding:10px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .dupd[hidden]{display:none}
 .dupd .btn{width:100%;font-weight:600;border-radius:12px}
@@ -532,7 +512,18 @@ html.phone .dadd{display:none}   /* APK: bỏ nút "Thêm việc" trong menu */
 .dadd .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;border-radius:12px}
 .dadd .btn span{font-size:20px;line-height:1}
 .dadd small{font-weight:400;opacity:.8;font-size:12px}
-.drawer{max-height:calc(100dvh - 130px);overflow-y:auto}
+.drawer{max-height:calc((100dvh - 24px) / var(--z,1));overflow-y:auto}
+.drawer>*{flex:none}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px;position:sticky;top:0;background:var(--surface);z-index:1}
+.dhead .dlabel{padding:0}
+.dhead .x{border:1px solid var(--line);background:var(--bg);color:var(--ink);width:38px;height:38px;border-radius:10px;font-size:18px;cursor:pointer}
+.pop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:color-mix(in oklab,#000 68%,transparent)}
+.pop[hidden]{display:none}
+.popcard{width:min(360px,100%);background:var(--surface);border:1px solid var(--t300);border-radius:18px;padding:20px 18px 16px;box-shadow:0 16px 44px rgba(0,0,0,.75),0 0 26px rgba(38,166,154,.25);display:flex;flex-direction:column;gap:10px}
+.popcard h2{margin:0;font-size:17px}
+.popcard p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.popacts{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.popacts .btn{width:100%;justify-content:center;font-weight:600;border-radius:12px;padding:11px 14px}
 .drem{padding:10px 14px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .drem[hidden]{display:none}
 .drem .dsmsg{width:100%}
@@ -622,18 +613,14 @@ body.entering .page{animation:henter .45s ease both}
       <li><button type="button" data-hgo="work" aria-current="false"><span class="no">Company</span><span class="nm" id="hmWork">Việc Công ty</span></button></li>
       <li><button type="button" data-hgo="study" aria-current="false"><span class="no">Study</span><span class="nm" id="hmStudy">Việc Học</span></button></li>
       <li><button type="button" data-hgo="personal" aria-current="false"><span class="no">Personal</span><span class="nm" id="hmPersonal">Việc Cá nhân</span></button></li>
+      <li><button type="button" data-hgo="settings" aria-current="false"><span class="no">Settings</span><span class="nm">Nhắc việc · quyền chạy ngầm</span></button></li>
     </ul>
   </nav>
 </section>
+<div class="pop" id="pop" hidden role="alertdialog" aria-modal="true" aria-labelledby="popT" aria-describedby="popP"><div class="popcard"><h2 id="popT"></h2><p id="popP"></p><div class="popacts"><button class="btn dark" id="popOk" type="button"></button><button class="btn" id="popNo" type="button">Để sau</button></div></div></div>
 <div class="scrim" id="scrim" hidden></div>
-<nav class="drawer" id="drawer" aria-label="Hạng mục" aria-hidden="true">
-  <div class="dlabel" id="dLabel">Hạng mục</div>
-  <ul class="dnav" id="dnav"></ul>
-  <div class="dadd"><button class="btn dark" id="addBtn" type="button"><span aria-hidden="true">+</span> Thêm việc<small id="addSub"></small></button></div>
-  <div class="dupd" id="updBox" hidden>
-    <button class="btn dark" id="updBtn" type="button">Cập nhật ngay</button>
-    <div class="dsmsg" id="updMsg" role="status"></div>
-  </div>
+<nav class="drawer" id="drawer" aria-label="Cài đặt" aria-hidden="true">
+  <div class="dhead"><div class="dlabel" id="dLabel">Cài đặt</div><button class="x" id="setClose" type="button" aria-label="Đóng cài đặt">✕</button></div>
   <div class="drem" id="drem" hidden>
     <div class="dlabel" style="padding:0;width:100%">Nhắc việc</div>
     <button class="btn" id="remTog" type="button" role="switch" aria-checked="true">Nhắc trước 15 phút, giữ thông báo tới khi Hoàn thành, báo 21h việc ngày mai: <b id="remState">Bật</b></button>
@@ -1154,13 +1141,6 @@ function renderWeekTable(mon){
 
 function renderDrawer(){
   renderSync();
-  $("addSub").textContent = filter ? "· "+CATS[filter].label : "";
-  const all=dayTasks(viewDate), d=pdate(viewDate);
-  $("dLabel").textContent=`Hạng mục · ${WD[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`;
-  const item=(k,label,list,v)=>{ const nd=list.filter(t=>t.status==="done").length;
-    return `<li><button type="button" class="ditem" data-dcat="${k}" aria-current="${filter===(k||null)}" style="--cat:${v}"><span class="bar"></span>
-      <span class="nm">${label}<small>${list.length?`${nd} xong · ${fmtH(list.filter(t=>t.status!=="skip").reduce((a,t)=>a+t.end-t.start,0))} kế hoạch`:"Chưa có việc"}</small></span><span class="ct">${list.length}</span></button></li>`; };
-  $("dnav").innerHTML = Object.entries(CATS).map(([k,c])=>item(k,c.label,all.filter(t=>t.cat===k),`var(${c.v})`)).join("");
 }
 const fmtD = ds => { const d=pdate(ds); return `${WD[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`; };
 function mrow(t,extra){
@@ -1430,10 +1410,7 @@ $("fCancel").addEventListener("click",closeDlg);
 $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeDlg(); });
 function setDrawer(open,quiet){
   $("drawer").classList.toggle("open",open); $("drawer").setAttribute("aria-hidden",String(!open)); $("scrim").hidden=!open;
-  $("menuBtn").setAttribute("aria-expanded",String(open));
-  if(open){ const h=document.querySelector(".top"); if(h) document.documentElement.style.setProperty("--dtop",(h.offsetHeight+6)+"px"); }
-  if(open) probeUpd();
-  if(open) setTimeout(()=>{ const c=$("dnav").querySelector('[aria-current="true"]')||$("dnav").querySelector("button"); c&&c.focus(); },60); else if(!quiet) $("menuBtn").focus();
+  if(open) setTimeout(()=>{ const c=$("setClose"); c&&c.focus(); },60); else if(!quiet && homeOn()) setTimeout(()=>{ try{ hBtns[hSel].focus({preventScroll:true}); }catch(e){} },30);
 }
 $("authForm").addEventListener("submit",e=>{ e.preventDefault(); connectGH(); });
 $("tokNew").addEventListener("click",()=>showAuth(true));
@@ -1466,13 +1443,11 @@ $("syActs").addEventListener("click",e=>{
     }catch(x){ msg("File không hợp lệ: "+x.message,true); }
   });
 }
-$("menuBtn").addEventListener("click",()=>setDrawer(!$("drawer").classList.contains("open")));
 $("scrim").addEventListener("click",()=>setDrawer(false));
+$("setClose").addEventListener("click",()=>setDrawer(false));
 $("homeBtn").addEventListener("click",()=>{ setDrawer(false,true); if(location.hash.slice(1)===HOME_HASH) showHome(); else location.hash=HOME_HASH; });   // logo chỉ có một việc: về trang menu chính
-{ const tr=document.querySelector(".top .trow"); if(tr) tr.appendChild($("menuBtn")); }   // nút menu nằm ở góc phải header
 if(document.documentElement.classList.contains("desk")){ const tr=document.querySelector(".top .trow"); tr.insertBefore($("pbar"),tr.querySelector(".when")); }   // laptop: thanh nằm giữa header, cùng hàng với tên app và đồng hồ
 $("pbar").addEventListener("click",e=>{ const b=e.target.closest("[data-pcat]"); if(!b) return; setDrawer(false,true); go(filter===b.dataset.pcat?null:b.dataset.pcat); });   // bấm lại mục đang mở → về Tổng quan
-$("dnav").addEventListener("click",e=>{ const b=e.target.closest("[data-dcat]"); if(!b) return; setDrawer(false,true); go(b.dataset.dcat); });
 document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(!$("modal").hidden) closeDlg(); else if(!$("gModal").hidden) closeGroup(); else if($("drawer").classList.contains("open")) setDrawer(false); });
 
 /* tương tác */
@@ -1512,7 +1487,6 @@ $("wcal").addEventListener("click",e=>{
 $("week").addEventListener("click",e=>{ const b=e.target.closest("[data-day]"); if(b){ viewDate=b.dataset.day; render(); } });
 $("stAdd").addEventListener("click",()=>{ const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("alAdd").addEventListener("click",()=>{ const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
-$("addBtn").addEventListener("click",()=>{ setDrawer(false,true); const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60)}); });
 $("wkPrev").addEventListener("click",()=>{ viewDate=addDays(viewDate,-7); render(); });
 $("wkNext").addEventListener("click",()=>{ viewDate=addDays(viewDate,7); render(); });
 $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
@@ -1545,16 +1519,11 @@ function renderTok(now){
 let updPending=false, updState={web:false,apk:""};
 window.__wotdUpdate=force=>{ updPending=true; renderUpd(); if(force){ updPending=false; location.reload(); } else tryUpd(); };
 /* Nút "Cập nhật ngay" trong menu (chỉ APK): hiện khi có bản mới trên GitHub mà app chưa kịp áp dụng, tự ẩn khi đã là bản mới nhất */
-window.__wotdUpd=j=>{ try{ const o=typeof j==="string"?JSON.parse(j):j; updState={web:!!o.web,apk:o.apk||""}; }catch(e){} renderUpd(); };
-function renderUpd(){
-  const box=$("updBox"); if(!box) return;
-  const on=!!(NATIVE&&NATIVE.updateNow)&&(updPending||updState.web||!!updState.apk);
-  box.hidden=!on; if(!on){ $("updMsg").textContent=""; return; }
-  $("updBtn").textContent=updState.apk&&!updPending&&!updState.web?"Tải bản APK mới":"Cập nhật ngay";
-}
-function probeUpd(){ try{ if(NATIVE&&typeof NATIVE.probeUpdate==="function") NATIVE.probeUpdate(); }catch(e){} renderUpd(); }
-setTimeout(()=>{ $("updBtn")&&$("updBtn").addEventListener("click",()=>{ $("updMsg").textContent="Đang cập nhật…"; try{ NATIVE.updateNow(); }catch(e){ location.reload(); } }); probeUpd(); },800);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") probeUpd(); });
+window.__wotdUpd=j=>{ try{ const o=typeof j==="string"?JSON.parse(j):j; updState={web:!!o.web,apk:o.apk||""}; }catch(e){} renderUpd(); setTimeout(popFlow,400); };
+function renderUpd(){}
+function probeUpd(){ try{ if(NATIVE&&typeof NATIVE.probeUpdate==="function") NATIVE.probeUpdate(); }catch(e){} }
+setTimeout(probeUpd,800);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ probeUpd(); setTimeout(popFlow,1500); } });
 /* Việc được hoàn thành từ nút ở thông báo (ghi thẳng vào dữ liệu trên máy): nạp lại vào app, rồi đẩy lên cloud */
 function pullNative(){
   if(!NATIVE||typeof NATIVE.readData!=="function"||typeof tasks==="undefined") return;
@@ -1570,7 +1539,7 @@ window.__wotdPull=pullNative;
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") pullNative(); });
 setTimeout(pullNative,1200);
 function tryUpd(){ if(!updPending) return; const ae=document.activeElement;
-  if(document.querySelector(".modal:not([hidden]),dialog[open]")||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;
+  if(document.querySelector(".modal:not([hidden]),.pop:not([hidden]),dialog[open]")||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;
   updPending=false; location.reload(); }
 function tick(){
   const d=new Date(); renderTok(d); if(updPending) tryUpd();
@@ -1626,19 +1595,46 @@ function renderBg(){
   const miss=[]; if(st.notif===false) miss.push("thông báo"); if(st.exact===false) miss.push("báo thức chính xác"); if(st.battery===false) miss.push("không tối ưu pin");
   i.textContent = !remindOn ? "" : miss.length ? "Chạy ngầm chưa đủ quyền: "+miss.join(", ")+". Hãy bấm nút bên dưới và chọn Cho phép / Không hạn chế." : "Chạy ngầm: đã bật – nhắc việc vẫn hiện khi app đóng, kể cả việc mới thêm từ máy khác (kiểm tra mỗi ~30 phút).";
   b.hidden = !remindOn || !miss.length;
-  $("drem").hidden = remindOn && !miss.length;           // đã cho phép chạy ngầm: ẩn luôn khu vực chạy ngầm và nhắc việc khỏi menu
+  $("drem").hidden=false;                                 // bảng Cài đặt (chỉ APK) luôn hiện phần nhắc việc; thiếu quyền thì đã có pop-up hỏi
 }
 function askNotif(){ try{ if(NATIVE.notifStatus()==="denied") NATIVE.requestNotifPermission(); }catch(e){} }
 if(REMIND){
   const renderRem=()=>{ $("remTog").setAttribute("aria-checked",String(remindOn)); $("remState").textContent=remindOn?"Bật":"Tắt"; };
-  $("drem").hidden=true; renderRem();     // hiện lại chỉ khi còn thiếu quyền chạy ngầm (xem renderBg)
+  $("drem").hidden=false; renderRem();
   $("remTog").addEventListener("click",()=>{ remindOn=!remindOn; lsSet(LS_REM,remindOn); renderRem(); $("remMsg").textContent=remindOn?"Đã bật nhắc việc.":"Đã tắt nhắc việc."; if(remindOn) askNotif(); syncReminders(); });
   $("bgBtn").addEventListener("click",()=>{ try{ NATIVE.requestBackground(); }catch(e){} });
   $("remTest").addEventListener("click",()=>{ let r="denied"; try{ r=NATIVE.testNotification(); }catch(e){}
     $("remMsg").textContent = r==="ok" ? "Đã gửi thông báo thử." : "Chưa được phép hiện thông báo. Vào Cài đặt › Ứng dụng › Way of the Dragon › Thông báo để bật."; if(r!=="ok") askNotif(); });
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ syncReminders(); renderBg(); } });
-  setTimeout(()=>{ if(remindOn) askNotif(); syncReminders(); },1500);
+  setTimeout(()=>{ syncReminders(); },1500);
 }
+/* ---- Pop-up hỏi lần lượt (chỉ APK): 1) có bản cập nhật / cài đặt mới  2) thiếu quyền thông báo, báo thức chính xác, chạy ngầm ---- */
+let popRes=null;
+function askPop(o){ return new Promise(res=>{ $("popT").textContent=o.title; $("popP").textContent=o.text; $("popOk").textContent=o.ok; $("popNo").textContent=o.no||"Để sau"; $("pop").hidden=false; $("popOk").focus(); popRes=v=>{ $("pop").hidden=true; popRes=null; res(v); }; }); }
+$("popOk").addEventListener("click",()=>popRes&&popRes(true));
+$("popNo").addEventListener("click",()=>popRes&&popRes(false));
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&popRes){ e.stopPropagation(); popRes(false); } },true);
+const popAsked=new Set(); let popBusy=false;
+async function popFlow(){
+  if(!NATIVE||popBusy||popRes) return; popBusy=true;
+  try{
+    if(typeof NATIVE.updateNow==="function"){
+      const apkOnly=!!updState.apk&&!updState.web&&!updPending, sig=updState.web||updPending?"web":updState.apk?"apk:"+updState.apk:"";
+      if(sig&&!popAsked.has(sig)){ popAsked.add(sig);
+        const yes=await askPop(apkOnly?{title:"Có bản cài đặt mới",text:"Có bản APK mới của Way of the Dragon. Tải về và cài đặt để dùng các thay đổi mới.",ok:"Tải bản mới"}:{title:"Có bản cập nhật mới",text:"Có giao diện mới. Cập nhật ngay để áp dụng các thay đổi.",ok:"Cập nhật ngay"});
+        if(yes){ try{ NATIVE.updateNow(); }catch(e){ location.reload(); } return; } } }
+    if(remindOn&&typeof NATIVE.bgStatus==="function"){
+      let st={}; try{ st=JSON.parse(NATIVE.bgStatus()); }catch(e){}
+      const need=[["notif",st.notif===false,"Cho phép thông báo","Để nhắc việc trước 15 phút và giữ thông báo việc đang diễn ra, app cần quyền hiện thông báo.","Cho phép",()=>NATIVE.requestNotifPermission()],
+                  ["exact",st.exact===false,"Cho phép báo thức chính xác","Để nhắc đúng giờ kể cả khi app đóng, hãy bật quyền báo thức chính xác cho app ở màn hình tiếp theo.","Mở cài đặt",()=>NATIVE.requestBackground()],
+                  ["battery",st.battery===false,"Cho phép chạy ngầm","Để nhắc việc và đồng bộ ngầm không bị hệ thống tắt, hãy chọn Cho phép / Không hạn chế ở màn hình tiếp theo.","Mở cài đặt",()=>NATIVE.requestBackground()]]
+        .find(x=>x[1]&&!popAsked.has(x[0]));
+      if(need){ popAsked.add(need[0]);
+        if(await askPop({title:need[2],text:need[3],ok:need[4]})){ try{ need[5](); }catch(e){} setTimeout(popFlow,2500); } else setTimeout(popFlow,300); }
+    }
+  } finally { popBusy=false; }
+}
+if(NATIVE) setTimeout(popFlow,2600);
 
 filter = BY_SLUG[location.hash.slice(1)] || null;
 render(); tick(); setInterval(tick,1000);
@@ -1653,6 +1649,7 @@ if(document.documentElement.classList.contains("desk")){
 }
 /* ---- Trang menu (kiểu The Auditor) ---- */
 const homeOn = () => document.body.classList.contains("home-on");
+if(!REMIND){ const li=document.querySelector('#hmenu [data-hgo="settings"]'); li&&li.closest("li").remove(); }   // Cài đặt chỉ có trên APK (nhắc việc, chạy ngầm)
 const hBtns = [...document.querySelectorAll("#hmenu button")]; let hSel = 0;
 function homeCounts(){
   const list=dayTasks(today()), line=(arr)=>{ const open=arr.filter(t=>t.status!=="done"&&t.status!=="skip").length; return arr.length?(open?open+" việc còn lại hôm nay":"hôm nay đã xong hết"):"hôm nay chưa có việc"; };
@@ -1676,20 +1673,20 @@ function hideHome(){
   document.body.classList.remove("home-on"); document.querySelector(".page").inert=false;
   document.body.classList.add("entering"); setTimeout(()=>document.body.classList.remove("entering"),600);
 }
-function enterPage(k){ go(k||null); }
+function enterPage(k){ if(k==="settings"){ setDrawer(true); return; } go(k||null); }
 hBtns.forEach((b,k)=>{
   b.addEventListener("mouseenter",()=>hSelect(k,true));
   b.addEventListener("focus",()=>{ if(hSel!==k) hSelect(k,false); });
   b.addEventListener("click",()=>{ hSelect(k,false); enterPage(b.dataset.hgo); });
 });
 window.addEventListener("keydown",e=>{
-  if(!homeOn()||e.ctrlKey||e.metaKey||e.altKey) return;
+  if(!homeOn()||e.ctrlKey||e.metaKey||e.altKey||popRes||$("drawer").classList.contains("open")) return;
   if(e.key==="ArrowDown"||e.key==="ArrowRight"){ e.preventDefault(); e.stopPropagation(); hSelect(hSel+1,true); }
   else if(e.key==="ArrowUp"||e.key==="ArrowLeft"){ e.preventDefault(); e.stopPropagation(); hSelect(hSel-1,true); }
   else if(e.key==="Home"){ e.preventDefault(); hSelect(0,true); }
   else if(e.key==="End"){ e.preventDefault(); hSelect(hBtns.length-1,true); }
   else if(e.key==="Enter"||e.key===" "){ e.preventDefault(); e.stopPropagation(); enterPage(hBtns[hSel].dataset.hgo); }
-  else if(/^[1-4]$/.test(e.key)){ e.preventDefault(); hSelect(+e.key-1,true); }
+  else if(/^[1-9]$/.test(e.key)&&+e.key<=hBtns.length){ e.preventDefault(); hSelect(+e.key-1,true); }
 },true);
 setInterval(()=>{ if(homeOn()) homeCounts(); },20000);   // số việc cập nhật khi dữ liệu đồng bộ về
 if(!location.hash.slice(1)||location.hash.slice(1)===HOME_HASH){ try{ history.replaceState(null,"","#"+HOME_HASH); }catch(e){ location.hash=HOME_HASH; } showHome(); }   // mở app: vào trang menu trước
