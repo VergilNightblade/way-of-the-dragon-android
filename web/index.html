@@ -576,8 +576,9 @@ body.home-on .home{display:flex}
  background-size:250% 100%,100% 100%;background-repeat:no-repeat;background-position:160% 0,0 0;
  filter:drop-shadow(0 2px 0 #00251f) drop-shadow(0 0 22px rgba(38,166,154,.55));animation:hsheen 6.5s ease-in-out 1.2s infinite}
 @keyframes hsheen{0%,55%{background-position:160% 0,0 0}100%{background-position:-60% 0,0 0}}
-.hero .orn{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:10px;letter-spacing:.42em;text-transform:uppercase;padding-left:.42em;margin-top:6px}
-.hero .orn::before,.hero .orn::after{content:"";width:clamp(26px,8vw,90px);height:1px;background:linear-gradient(90deg,transparent,var(--line2))}
+.hero .orn{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-size:clamp(8.5px,2.5vw,11px);letter-spacing:.2em;text-transform:uppercase;padding-left:.2em;margin-top:6px;white-space:nowrap}
+.hero .orn span{flex:none;text-align:center;line-height:1.5}
+.hero .orn::before,.hero .orn::after{content:"";flex:0 1 clamp(14px,6vw,70px);height:1px;background:linear-gradient(90deg,transparent,var(--line2))}
 .hero .orn::after{background:linear-gradient(270deg,transparent,var(--line2))}
 .hero .orn b{width:7px;height:7px;transform:rotate(45deg);background:var(--t300);box-shadow:0 0 10px var(--t300);flex:none}
 .hmenu{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;width:min(400px,100%)}
@@ -594,7 +595,7 @@ body.home-on .home{display:flex}
 @keyframes hswipe{0%,35%{translate:-120% 0}100%{translate:120% 0}}
 .hmenu button:active{transform:translateX(8px) scale(.985)}
 .hmenu button:focus-visible{outline:2px solid var(--t200);outline-offset:3px}
-@media (max-width:520px){.hmenu button{padding:12px 38px}.hmenu button[aria-current="true"]{transform:translateX(4px)}.hero .the{letter-spacing:.45em}}
+@media (max-width:520px){.hero .orn::before,.hero .orn::after{display:none}.hmenu button{padding:12px 38px}.hmenu button[aria-current="true"]{transform:translateX(4px)}.hero .the{letter-spacing:.45em}}
 @media (prefers-reduced-motion:reduce){.embers{display:none}.hero h1,.hmark,.hmenu button::before,.hmenu button::after{animation:none!important}}
 body.entering .page{animation:henter .45s ease both}
 @keyframes henter{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
@@ -605,7 +606,7 @@ body.entering .page{animation:henter .45s ease both}
     <img class="hmark" src="logo.png" alt="" width="88" height="88">
     <div class="the" aria-hidden="true">WAY OF THE</div>
     <h1 id="homeT"><span style="position:absolute;left:-9999px">Way of the </span>Dragon</h1>
-    <div class="orn" aria-hidden="true"><b></b>Kế hoạch theo giờ<b></b></div>
+    <div class="orn" aria-hidden="true"><b></b><span>DRAGON'S ESSENSE: TASKS TRACKING</span><b></b></div>
   </header>
   <nav aria-label="Chọn trang">
     <ul class="hmenu" id="hmenu">
