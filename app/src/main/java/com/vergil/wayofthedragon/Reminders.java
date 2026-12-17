@@ -24,12 +24,22 @@ import org.json.JSONObject;
  * Danh sách được lưu lại để đặt lại sau khi khởi động máy.
  */
 final class Reminders {
-    static final String CHANNEL = "reminders", CHANNEL_QUIET = "running", CHANNEL_PRE = "remind15", CHANNEL_DIGEST = "digest21";
+    static final String CHANNEL = "reminders", CHANNEL_QUIET = "running2", CHANNEL_QUIET_OLD = "running", CHANNEL_PRE = "remind15", CHANNEL_DIGEST = "digest21";
     private static final long[] BUZZ = {0, 220, 110, 220};      // rung ngắn
     private static final int DIGEST_HOUR = 21;
     private static final String PREFS = "reminders", KEY_LIST = "list";
 
     private Reminders() { }
+
+    /**
+     * Đẩy thông báo của app lên đầu danh sách. Android xếp: thông báo "đang diễn ra" trước, rồi theo độ quan trọng của kênh,
+     * rồi theo thời điểm (when) mới nhất trước. Đặt when lùi xa về tương lai (không hiện giờ) để luôn là "mới nhất",
+     * nên không bị thông báo của app khác (đến sau) chen lên trên. Hệ thống không cho app ép tuyệt đối, đây là mức cao nhất có thể.
+     */
+    @SuppressWarnings("deprecation")
+    private static Notification.Builder pin(Notification.Builder b) {
+        return b.setWhen(System.currentTimeMillis() + 365L * 24 * 3600 * 1000).setShowWhen(false).setPriority(Notification.PRIORITY_MAX);
+    }
 
     private static Intent intentFor(Context c, String key) {
         Intent i = new Intent(c, ReminderReceiver.class);
@@ -212,6 +222,7 @@ final class Reminders {
                 .setContentText(body.contains("\n") ? body.substring(0, body.indexOf('\n')) : body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(tap).setAutoCancel(true);
+        pin(b);
         nm.notify(nid, b.build());
     }
 
@@ -223,15 +234,18 @@ final class Reminders {
             NotificationChannel a = new NotificationChannel(CHANNEL, "Nhắc việc", NotificationManager.IMPORTANCE_HIGH);
             a.setDescription("Nhắc trước giờ và từ giờ bắt đầu cho tới khi bấm Hoàn thành hoặc hết hạn");
             nm.createNotificationChannel(a);
-            NotificationChannel q = new NotificationChannel(CHANNEL_QUIET, "Việc đang diễn ra", NotificationManager.IMPORTANCE_LOW);
-            q.setDescription("Thông báo giữ cố định cho tới khi việc hoàn thành");
+            // Kênh âm thầm cũ ở mức THẤP nên bị xếp dưới thông báo app khác: thay bằng kênh mức MẶC ĐỊNH (vẫn không chuông/rung, không bật lên màn hình)
+            NotificationChannel q = new NotificationChannel(CHANNEL_QUIET, "Việc đang diễn ra", NotificationManager.IMPORTANCE_DEFAULT);
+            q.setDescription("Thông báo giữ cố định cho tới khi việc hoàn thành (không chuông, không rung)");
+            q.setSound(null, null); q.enableVibration(false); q.setShowBadge(false);
             nm.createNotificationChannel(q);
+            dropOldQuiet(nm);
         }
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent tap = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(c, ch)
-                : new Notification.Builder(c).setPriority(quiet ? Notification.PRIORITY_LOW : Notification.PRIORITY_HIGH)
+                : new Notification.Builder(c).setPriority(Notification.PRIORITY_MAX)
                         .setDefaults(quiet ? 0 : Notification.DEFAULT_ALL);
         String t = title == null || title.isEmpty() ? "Way of the Dragon" : title;
         String body = text == null ? "" : text;
@@ -256,6 +270,17 @@ final class Reminders {
         } else {
             b.setAutoCancel(true);
         }
+        pin(b);
         nm.notify(nid, b.build());
+    }
+
+    /** Xoá kênh âm thầm cũ (mức thấp) khi không còn thông báo nào đang nằm trên đó. */
+    private static void dropOldQuiet(NotificationManager nm) {
+        if (Build.VERSION.SDK_INT < 26 || nm.getNotificationChannel(CHANNEL_QUIET_OLD) == null) return;
+        try {
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications())
+                if (CHANNEL_QUIET_OLD.equals(n.getNotification().getChannelId())) return;
+            nm.deleteNotificationChannel(CHANNEL_QUIET_OLD);
+        } catch (Throwable ignored) { }
     }
 }
