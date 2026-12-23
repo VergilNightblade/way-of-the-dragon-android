@@ -24,7 +24,7 @@ https://github.com/settings/personal-access-tokens/new
 
 ### 3. Bật GitHub Pages cho repo này
 Settings → Pages → Source: **GitHub Actions** → Actions → *Deploy web (GitHub Pages)* → Run workflow.
-Web: https://vergilnightblade.github.io/way-of-the-dragon-android/
+Web: https://vergilnightblade.github.io/way-of-the-dragon-app/ (repo hosting công khai `way-of-the-dragon-app`; mã nguồn ở repo này là riêng tư)
 
 ### 4. Kết nối trên từng thiết bị
 Mở web hoặc APK → màn **Kết nối** → repo `VergilNightblade/wotd-data` → dán mã truy cập → **Kết nối**.

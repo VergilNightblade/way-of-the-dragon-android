@@ -6,7 +6,7 @@ const path = require("path");
 const fs = require("fs");
 const https = require("https");
 
-const PAGES_URL = "https://vergilnightblade.github.io/way-of-the-dragon-android/index.html";
+const PAGES_URL = "https://vergilnightblade.github.io/way-of-the-dragon-app/index.html";
 const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;          // do electron-builder (portable) dat
 let dataDir;
 if (portableDir) dataDir = path.join(portableDir, "WayOfTheDragon-Data");
