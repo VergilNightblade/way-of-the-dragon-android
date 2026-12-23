@@ -15,14 +15,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * Tự cập nhật giao diện: tải index.html mới nhất từ GitHub Pages của repo hosting công khai (mã nguồn nằm ở repo riêng tư),
+ * Tự cập nhật giao diện: tải index.html mới nhất từ GitHub Pages của chính repo này,
  * lưu vào bộ nhớ app. Trang trong APK sẽ dùng bản này (xem đoạn khởi động đầu index.html).
  * Chỉ nhận https, đúng miền github.io; bản tải về phải đủ lớn và đúng dấu hiệu của app.
  * Không cần cài lại APK khi chỉ đổi giao diện; thay đổi phần Java/quyền vẫn cần APK mới.
  */
 final class Updater {
-    static final String BASE = "https://vergilnightblade.github.io/way-of-the-dragon-app/";
-    static final String URL = BASE + "index.html";
+    static final String URL = "https://vergilnightblade.github.io/way-of-the-dragon-android/index.html";
 
     /** Báo tiến độ tải (0–100). */
     interface Progress { void on(int percent); }
@@ -63,40 +62,33 @@ final class Updater {
         } catch (Exception e) { return ""; }
     }
 
-    /** Thông tin APK mới nhất: version.json nằm cạnh index.html trên GitHub Pages (repo nguồn riêng tư nên không dùng Releases API). */
-    static final String VERSION_URL = BASE + "version.json";
-
-    /** Đọc version.json ({versionCode, versionName, apk}); trả null nếu lỗi / địa chỉ không đúng miền github.io của app. */
-    private static org.json.JSONObject remoteApk() {
-        HttpURLConnection h = null;
-        try {
-            h = (HttpURLConnection) new URL(VERSION_URL + "?t=" + System.currentTimeMillis()).openConnection();
-            h.setUseCaches(false); h.setConnectTimeout(8000); h.setReadTimeout(8000);
-            h.setRequestProperty("Cache-Control", "no-cache");
-            if (h.getResponseCode() != 200) return null;
-            ByteArrayOutputStream b = new ByteArrayOutputStream();
-            try (InputStream in = h.getInputStream()) { byte[] buf = new byte[4096]; int n; while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); if (b.size() > 65536) return null; } }
-            org.json.JSONObject j = new org.json.JSONObject(b.toString("UTF-8"));
-            String url = j.optString("apk", "");
-            if (j.optLong("versionCode", 0) <= 0 || !url.startsWith(BASE)) return null;
-            return j;
-        } catch (Exception e) { return null; }
-        finally { if (h != null) h.disconnect(); }
-    }
+    static final String RELEASE_API = "https://api.github.com/repos/VergilNightblade/way-of-the-dragon-android/releases/latest";
 
     /**
-     * Có APK mới (phần Java/quyền thay đổi) trên GitHub Pages không? Nếu có và chưa báo cho bản đó
+     * Có APK mới (phần Java/quyền thay đổi) trên GitHub Releases không? Nếu có và chưa báo cho bản đó
      * thì hiện một thông báo; bấm vào sẽ mở trình duyệt tải APK để cài. Gọi trong luồng nền.
      */
     static void checkApk(Context c) {
+        HttpURLConnection h = null;
         try {
-            org.json.JSONObject j = remoteApk();
-            if (j == null) return;
-            long remote = j.optLong("versionCode", 0);
+            h = (HttpURLConnection) new URL(RELEASE_API).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(8000);
+            h.setRequestProperty("Accept", "application/vnd.github+json");
+            if (h.getResponseCode() != 200) return;
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); }
+            org.json.JSONObject j = new org.json.JSONObject(b.toString("UTF-8"));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("versionCode:\\s*(\\d+)(?:\\s*versionName:\\s*([\\w.]+))?").matcher(j.optString("body", ""));
+            if (!m.find()) return;
+            long remote = Long.parseLong(m.group(1));
             if (remote <= apkVersion(c)) return;
             SharedPreferences sp = c.getSharedPreferences("update", Context.MODE_PRIVATE);
             if (sp.getLong("apkNotified", 0) >= remote) return;
-            String url = j.optString("apk", "");
+            String url = "";
+            org.json.JSONArray as = j.optJSONArray("assets");
+            if (as != null && as.length() > 0) url = as.getJSONObject(0).optString("browser_download_url", "");
+            if (url.isEmpty()) url = j.optString("html_url", "");
+            if (!url.startsWith("https://github.com/")) return;
             android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (android.os.Build.VERSION.SDK_INT >= 26)
                 nm.createNotificationChannel(new android.app.NotificationChannel("appupdate", "Cập nhật ứng dụng", android.app.NotificationManager.IMPORTANCE_DEFAULT));
@@ -111,15 +103,32 @@ final class Updater {
             nm.notify(7002, nb.build());
             sp.edit().putLong("apkNotified", remote).apply();
         } catch (Exception ignored) {
+        } finally {
+            if (h != null) h.disconnect();
         }
     }
 
 
-    /** Địa chỉ tải APK mới nếu trên GitHub Pages có bản APK mới hơn bản đang cài, ngược lại "". Gọi trong luồng nền. */
+    /** Địa chỉ tải APK mới nếu trên GitHub Releases có bản APK mới hơn bản đang cài, ngược lại "". Gọi trong luồng nền. */
     static String apkUrl(Context c) {
-        org.json.JSONObject j = remoteApk();
-        if (j == null || j.optLong("versionCode", 0) <= apkVersion(c)) return "";
-        return j.optString("apk", "");
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL(RELEASE_API).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(8000);
+            h.setRequestProperty("Accept", "application/vnd.github+json");
+            if (h.getResponseCode() != 200) return "";
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); }
+            org.json.JSONObject j = new org.json.JSONObject(b.toString("UTF-8"));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("versionCode:\\s*(\\d+)").matcher(j.optString("body", ""));
+            if (!m.find() || Long.parseLong(m.group(1)) <= apkVersion(c)) return "";
+            String url = "";
+            org.json.JSONArray as = j.optJSONArray("assets");
+            if (as != null && as.length() > 0) url = as.getJSONObject(0).optString("browser_download_url", "");
+            if (url.isEmpty()) url = j.optString("html_url", "");
+            return url.startsWith("https://github.com/") ? url : "";
+        } catch (Exception e) { return ""; }
+        finally { if (h != null) h.disconnect(); }
     }
 
     /** Hỏi GitHub xem có bản giao diện/APK mới chưa áp dụng không (không tải nội dung). Trả JSON {"web":bool,"apk":"url"}. */
