@@ -191,7 +191,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
   <p id="pageSub"></p>
 </section>
 <section aria-label="Việc đang diễn ra" id="now" class="now" hidden></section>
-<footer class="tokf" id="tokf" aria-label="Hạn token GitHub"><span id="tokLine">—</span></footer>
+<footer class="tokf" id="tokf" aria-label="Hạn token GitHub"><span id="tokLine">—</span><button class="tokedit" id="tokEdit" type="button">Sửa</button></footer>
 
 <style>
 .wknav{display:flex;align-items:center;gap:4px}
@@ -462,6 +462,9 @@ html.phone .page{padding-bottom:calc(24px + var(--tokh) + env(safe-area-inset-bo
 .tokbn{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--bad);border-radius:14px;background:color-mix(in oklab,var(--bad) 14%,var(--surface));display:grid;gap:6px;font-size:14px;line-height:1.35}
 .tokbn[hidden]{display:none}.tokbn b{color:var(--bad)}.tokbn span{color:var(--ink)}
 .tokbtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.tokbtn .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px}
+.tokedit{pointer-events:auto;margin-left:10px;background:none;border:1px solid currentColor;color:inherit;border-radius:8px;font:inherit;font-size:11.5px;line-height:1;padding:3px 9px;cursor:pointer;opacity:.85}.tokedit:hover{opacity:1}
+.tkrow{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--ink);cursor:pointer}.tkrow input{width:18px;height:18px;accent-color:var(--t300)}
+.popcard input[type=date]{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.2));background:var(--bg);color:var(--ink);font:inherit}.popcard input[type=date]:disabled{opacity:.4}
 .tokf.warn{color:#e0a526}.tokf.bad{color:var(--bad)}
 </style>
 
@@ -630,6 +633,7 @@ body.entering .page{animation:henter .45s ease both}
   </nav>
 </section>
 <div class="pop" id="pop" hidden role="alertdialog" aria-modal="true" aria-labelledby="popT" aria-describedby="popP"><div class="popcard"><h2 id="popT"></h2><p id="popP"></p><div class="popacts"><button class="btn dark" id="popOk" type="button"></button><button class="btn" id="popNo" type="button">Để sau</button></div></div></div>
+<div class="pop" id="tokDlg" hidden role="dialog" aria-modal="true" aria-labelledby="tkT"><div class="popcard"><h2 id="tkT">Hạn của token GitHub</h2><p>Chọn ngày hết hạn đã đặt khi tạo token, hoặc đánh dấu nếu token không có hạn. Lưu riêng trên từng thiết bị.</p><label class="tkrow"><input type="checkbox" id="tkNever"> Token không có hạn (No expiration)</label><input type="date" id="tkDate" aria-label="Ngày hết hạn"><div class="popacts"><button class="btn dark" id="tkSave" type="button">Lưu</button><button class="btn" id="tkCancel" type="button">Huỷ</button></div></div></div>
 <div class="scrim" id="scrim" hidden></div>
 <nav class="drawer" id="drawer" aria-label="Cài đặt" aria-hidden="true">
   <div class="dhead"><div class="dlabel" id="dLabel">Cài đặt</div><button class="x" id="setClose" type="button" aria-label="Đóng cài đặt">✕</button></div>
@@ -664,6 +668,7 @@ body.entering .page{animation:henter .45s ease both}
     <input id="auTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
     <label class="aulbl" for="auExp">Ngày hết hạn của token (để app nhắc gia hạn)</label>
     <input id="auExp" type="date">
+    <label class="tkrow"><input type="checkbox" id="auNever"> Token không có hạn (No expiration)</label>
     <p class="auhint" id="auHint">Mã chỉ lưu trên thiết bị này. Không gửi mã cho ai.</p>
     <button class="btn dark" type="submit" id="auGo">Kết nối</button>
     <div class="dsmsg" id="auMsg" role="status"></div>
@@ -889,7 +894,7 @@ async function syncNow(){
 }
 function showAuth(on){
   $("auth").hidden=!on; authShown=on;
-  if(on){ $("auMsg").textContent=""; $("auMsg").className="dsmsg"; $("auRepo").value=(gh&&gh.repo)||GH_DEF.repo; $("auTok").value=""; $("auExp").value="";
+  if(on){ $("auMsg").textContent=""; $("auMsg").className="dsmsg"; $("auRepo").value=(gh&&gh.repo)||GH_DEF.repo; $("auTok").value=""; $("auExp").value=""; $("auNever").checked=false;
     setTimeout(()=>$("auTok").focus(),50); }
 }
 async function connectGH(){
@@ -910,7 +915,7 @@ async function connectGH(){
     if(prevRepo && prevRepo!==repo){ tasks=new Map(); cacheLocal(); }           // đổi sang kho khác: không trộn dữ liệu
     for(const id of tasks.keys()) dirty.add(id); saveDirty();                     // đưa dữ liệu trên máy lên (bản mới hơn mới được ghi)
     lsSet(LS_GH,gh); lsSet(LS_ACCT,repo); lsSet(LS_MODE,"cloud");
-    if($("auExp").value) setTokExp($("auExp").value); else readTokHeader(r);
+    if($("auNever").checked) setTokExp("never"); else if($("auExp").value) setTokExp($("auExp").value); else readTokHeader(r);
     $("auTok").value=""; showAuth(false); render(); queueSync(0);
   }catch(e){ gh=prev; msg.textContent=(e&&e.message)||"Không kết nối được."; msg.className="dsmsg err"; }
   finally{ $("auGo").disabled=false; }
@@ -1508,19 +1513,20 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
-const TOK_EXPIRES="2027-01-07";   // ngày mặc định; ngày thật được app tự đọc từ GitHub hoặc do bạn nhập khi dán token mới
-const LS_TOKEXP="wotd.tokexp.v1";
-const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:TOK_EXPIRES; };
-const tokExp=()=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(tokDate()); return new Date(+m[1],+m[2]-1,+m[3],23,59,59); };  // hết hạn cuối ngày đó
-function setTokExp(iso){ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return; try{ localStorage.setItem(LS_TOKEXP,iso); }catch(e){} try{ renderTok(new Date()); }catch(e){} }
+const LS_TOKEXP="wotd.tokexp.v1";   // "YYYY-MM-DD" hoặc "never" (token không có hạn); trống = chưa khai báo
+const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return v==="never"||/^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; };
+const tokExp=()=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(tokDate()); return m?new Date(+m[1],+m[2]-1,+m[3],23,59,59):null; };  // hết hạn cuối ngày đó; null = không hạn / chưa khai báo
+function setTokExp(v){ if(v!=="never"&&!/^\d{4}-\d{2}-\d{2}$/.test(v)) return; try{ localStorage.setItem(LS_TOKEXP,v); }catch(e){} try{ renderTok(new Date()); }catch(e){} }
 /* GitHub trả ngày hết hạn thật của token trong header (nếu trình duyệt đọc được) */
 function readTokHeader(r){ try{ const v=r&&r.headers&&r.headers.get("github-authentication-token-expiration"); if(!v) return;
   const d=new Date(v.replace(" UTC","Z").replace(" ","T")); if(isNaN(d)) return;
   const l=new Date(d.getTime()+7*36e5), p=n=>String(n).padStart(2,"0");   // theo giờ Việt Nam
   setTokExp(`${l.getUTCFullYear()}-${p(l.getUTCMonth()+1)}-${p(l.getUTCDate())}`); }catch(e){} }
 function renderTok(now){
-  const e=tokExp(), diff=e-now, f=$("tokf"), ds=`${pad(e.getDate())}/${pad(e.getMonth()+1)}/${e.getFullYear()}`;
-  const bn=$("tokBn"), show=!PREVIEW&&cloudOn()&&diff<2*864e5;   // đồng hồ hiện "còn 1 ngày" trở xuống (hoặc đã hết hạn) → thanh nhắc gia hạn
+  const e=tokExp(), f=$("tokf"), bn=$("tokBn");
+  if(!e){ if(bn) bn.hidden=true; f.className="tokf"; $("tokLine").textContent=tokDate()==="never"?"Token GitHub: không hết hạn":"Token GitHub: chưa khai báo hạn"; return; }
+  const diff=e-now, ds=`${pad(e.getDate())}/${pad(e.getMonth()+1)}/${e.getFullYear()}`;
+  const show=!PREVIEW&&cloudOn()&&diff<2*864e5;   // đồng hồ hiện "còn 1 ngày" trở xuống (hoặc đã hết hạn) → thanh nhắc gia hạn
   if(bn){ bn.hidden=!show; if(show){ $("tokBnT").textContent=diff<=0?"Token GitHub ĐÃ HẾT HẠN":"Token GitHub sắp hết hạn (còn "+(diff<864e5?"dưới 1 ngày":"1 ngày")+")";
     $("tokBnS").textContent=diff<=0?"Đồng bộ đã dừng. Bấm Gia hạn trên GitHub (Regenerate token), rồi dán token mới vào app.":"Gia hạn ngay để đồng bộ không bị gián đoạn: bấm Gia hạn trên GitHub (Regenerate token), rồi dán token mới vào app."; } }
   if(diff<=0){ f.className="tokf bad"; $("tokLine").textContent=`Token hết hạn ${ds} · ĐÃ HẾT HẠN`; return; }
@@ -1529,6 +1535,13 @@ function renderTok(now){
   $("tokLine").textContent=`Token hết hạn ${ds} · còn ${dd} ngày ${pad(hh)}:${pad(mm)}:${pad(ss)}`;
 }
 
+/* Sửa hạn token (hoặc đánh dấu không hết hạn) */
+function closeTokDlg(){ $("tokDlg").hidden=true; }
+$("tokEdit").addEventListener("click",()=>{ const d=tokDate(); $("tkNever").checked=d==="never"; $("tkDate").value=/^\d/.test(d)?d:""; $("tkDate").disabled=$("tkNever").checked; $("tokDlg").hidden=false; $("tkNever").focus(); });
+$("tkNever").addEventListener("change",()=>{ $("tkDate").disabled=$("tkNever").checked; });
+$("tkSave").addEventListener("click",()=>{ if($("tkNever").checked) setTokExp("never"); else if($("tkDate").value) setTokExp($("tkDate").value); else return; closeTokDlg(); });
+$("tkCancel").addEventListener("click",closeTokDlg);
+$("tokDlg").addEventListener("keydown",e=>{ if(e.key==="Escape"){ e.stopPropagation(); closeTokDlg(); } });
 /* APK vừa tải xong bản giao diện mới: tải lại trang khi không đang mở cửa sổ hay gõ dở */
 let updPending=false, updState={web:false,apk:""};
 window.__wotdUpdate=force=>{ updPending=true; renderUpd(); if(force){ updPending=false; location.reload(); } else tryUpd(); };
