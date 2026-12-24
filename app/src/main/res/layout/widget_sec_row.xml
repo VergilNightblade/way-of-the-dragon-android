@@ -25,7 +25,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="CÔNG VIỆC TRONG NGÀY"
+            android:text="CÔNG VIỆC ĐANG DIỄN RA"
             android:textColor="#E0F2F1"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -38,14 +38,4 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/snone"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:paddingTop="4dp"
-        android:paddingBottom="12dp"
-        android:text="Hôm nay chưa có việc."
-        android:textColor="#7FA39E"
-        android:textSize="15sp" />
 </LinearLayout>

@@ -204,7 +204,10 @@ final class BgSync {
             String id = t.optString("id");
             if (lead > now) out.add(rem(id + ":p", lead, title, "Bắt đầu lúc " + hm(start) + " · " + lbl, null, 0));
             // từ giờ bắt đầu: thông báo giữ cố định (có nút Hoàn thành), chỉ mất khi bấm Hoàn thành (hoặc việc bị xoá)
-            out.add(rem(id + ":s", s, title, "Đang diễn ra: " + hm(start) + "–" + (end >= 1440 ? "24:00" : hm(end)) + " · " + lbl, id, dl + GRACE));
+            JSONObject run = rem(id + ":s", s, title, "Đang diễn ra: " + hm(start) + "–" + (end >= 1440 ? "24:00" : hm(end)) + " · " + lbl, id, dl + GRACE);
+            run.put("dl", dl);
+            if (truthy(t.opt("star"))) run.put("star", 1);
+            out.add(run);
         }
         Collections.sort(out, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
         JSONArray arr = new JSONArray();
@@ -370,19 +373,47 @@ final class BgSync {
         }
     }
 
-    /** Các việc theo giờ của hôm nay (không gồm bảng mua sắm/học cá nhân/hàng ngày), theo giờ bắt đầu. */
-    static List<JSONObject> todayTasks(Context c) {
+    /**
+     * Việc theo giờ ĐANG DIỄN RA (đã bắt đầu, chưa tới hạn, chưa xong). Việc nhiều ngày lấy đoạn của hôm nay, hạn là đoạn cuối.
+     * Mỗi mục có thêm "dl" (mili giây hạn chót). Xếp: "Ưu tiên" lên trên, rồi hạn gần nhất trước.
+     */
+    static List<JSONObject> runningTasks(Context c) {
         String td = today();
-        List<JSONObject> out = new ArrayList<>();
-        for (JSONObject o : readLocal(c)) {
-            if (truthy(o.opt("shop")) || o.optBoolean("deleted", false)) continue;
-            if (td.equals(o.optString("date")) && !o.optString("status", "todo").equals("skip")) out.add(o);
+        long now = System.currentTimeMillis();
+        List<JSONObject> all = readLocal(c), out = new ArrayList<>();
+        for (JSONObject t : all) {
+            if (truthy(t.opt("shop")) || !live(t) || !td.equals(t.optString("date"))) continue;
+            String st = t.optString("status", "todo");
+            if (!st.equals("todo") && !st.equals("doing")) continue;
+            List<JSONObject> ch = chain(t, all);
+            JSONObject first = ch.isEmpty() ? t : ch.get(0), last = ch.isEmpty() ? t : ch.get(ch.size() - 1);
+            long s = at(first.optString("date"), first.optLong("start")), dl = at(last.optString("date"), last.optLong("end"));
+            if (s > now || dl <= now) continue;
+            try {
+                JSONObject o = new JSONObject(t.toString());
+                o.put("dl", dl);
+                out.add(o);
+            } catch (Exception ignored) { }
         }
         Collections.sort(out, (a, b) -> {
-            int d = Long.compare(a.optLong("start", 0), b.optLong("start", 0));
-            return d != 0 ? d : Long.compare(a.optLong("end", 0), b.optLong("end", 0));
+            int p = (truthy(b.opt("star")) ? 1 : 0) - (truthy(a.opt("star")) ? 1 : 0);
+            return p != 0 ? p : Long.compare(a.optLong("dl"), b.optLong("dl"));
         });
         return out;
+    }
+
+    static boolean starred(JSONObject o) { return truthy(o.opt("star")); }
+
+    /** Mốc bắt đầu / kết thúc gần nhất sắp tới của hôm nay (để widget tự làm mới); 0 = không còn. */
+    static long nextBoundary(Context c) {
+        String td = today();
+        long now = System.currentTimeMillis(), next = 0;
+        for (JSONObject t : readLocal(c)) {
+            if (truthy(t.opt("shop")) || !live(t) || !td.equals(t.optString("date"))) continue;
+            for (long m : new long[]{at(td, t.optLong("start")), at(td, t.optLong("end"))})
+                if (m > now && (next == 0 || m < next)) next = m;
+        }
+        return next;
     }
 
     /** Bấm một việc trong ngày ở widget: chưa xong -> xong (cả chuỗi đoạn, như nút Hoàn thành ở thông báo); đã xong -> bỏ tick. */

@@ -63,6 +63,7 @@ public class DailyWidget extends AppWidgetProvider {
             if (ids == null || ids.length == 0) return;
             for (int id : ids) draw(c, m, id);
             m.notifyAppWidgetViewDataChanged(ids, R.id.list);
+            scheduleMidnight(c);
         } catch (Exception ignored) { }
     }
 
@@ -91,15 +92,16 @@ public class DailyWidget extends AppWidgetProvider {
         m.updateAppWidget(id, rv);
     }
 
-    /** Hẹn vẽ lại ngay sau nửa đêm để các ô tick tự về chưa xong khi sang ngày mới. */
+    /** Hẹn vẽ lại ở mốc bắt đầu / hết hạn kế tiếp, chậm nhất là ngay sau nửa đêm (ô tick hàng ngày tự về chưa xong). */
     static void scheduleMidnight(Context c) {
         try {
+            long next = BgSync.nextBoundary(c);
             Calendar t = Calendar.getInstance();
             t.add(Calendar.DAY_OF_YEAR, 1);
             t.set(Calendar.HOUR_OF_DAY, 0); t.set(Calendar.MINUTE, 0); t.set(Calendar.SECOND, 5); t.set(Calendar.MILLISECOND, 0);
             PendingIntent pi = PendingIntent.getBroadcast(c, 7, new Intent(c, DailyWidget.class).setAction(ACT_REFRESH),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).set(AlarmManager.RTC, t.getTimeInMillis(), pi);
+            ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).set(AlarmManager.RTC, next > 0 && next < t.getTimeInMillis() ? next + 1000 : t.getTimeInMillis(), pi);
         } catch (Exception ignored) { }
     }
 }

@@ -11,21 +11,24 @@ import android.widget.RemoteViewsService;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
-/** Cấp các dòng cho danh sách trong widget: bảng "Công việc hàng ngày", thanh ngang, rồi "Công việc trong ngày". */
+/** Cấp các dòng cho widget: "Công việc hàng ngày", rồi "Công việc đang diễn ra" chia 3 nhóm Công việc - Học - Cá nhân. */
 public class DailyWidgetService extends RemoteViewsService {
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) { return new Factory(getApplicationContext()); }
 
     static class Factory implements RemoteViewsFactory {
-        private static final int DAILY = 0, SECTION = 1, TASK = 2;
+        private static final int DAILY = 0, SECTION = 1, TASK = 2, GROUP = 3;
+        private static final String[] CATS = {"work", "study", "personal"};
+        private static final String[] NAMES = {"Công việc", "Học", "Cá nhân"};
         private final Context c;
         private final List<Integer> kinds = new ArrayList<>();
         private final List<JSONObject> data = new ArrayList<>();
         private String today = "";
-        private int taskDone = 0, taskTotal = 0;
+        private int running = 0;
 
         Factory(Context c) { this.c = c; }
 
@@ -36,11 +39,21 @@ public class DailyWidgetService extends RemoteViewsService {
             kinds.clear(); data.clear();
             today = BgSync.today();
             for (JSONObject o : BgSync.dailyItems(c)) { kinds.add(DAILY); data.add(o); }
-            List<JSONObject> tasks = BgSync.todayTasks(c);
-            taskTotal = tasks.size(); taskDone = 0;
-            for (JSONObject o : tasks) if ("done".equals(o.optString("status", "todo"))) taskDone++;
+            List<JSONObject> tasks = BgSync.runningTasks(c);
+            running = tasks.size();
             kinds.add(SECTION); data.add(new JSONObject());
-            for (JSONObject o : tasks) { kinds.add(TASK); data.add(o); }
+            for (int g = 0; g < CATS.length; g++) {
+                List<JSONObject> in = new ArrayList<>();
+                for (JSONObject o : tasks) {
+                    String cat = o.optString("cat", "personal");
+                    if (!cat.equals("work") && !cat.equals("study")) cat = "personal";
+                    if (CATS[g].equals(cat)) in.add(o);
+                }
+                JSONObject head = new JSONObject();
+                try { head.put("name", NAMES[g]); head.put("n", in.size()); } catch (Exception ignored) { }
+                kinds.add(GROUP); data.add(head);
+                for (JSONObject o : in) { kinds.add(TASK); data.add(o); }
+            }
         }
 
         @Override public void onDestroy() { kinds.clear(); data.clear(); }
@@ -55,21 +68,34 @@ public class DailyWidgetService extends RemoteViewsService {
             JSONObject t = data.get(pos);
             if (k == SECTION) {
                 RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_sec_row);
-                rv.setTextViewText(R.id.scnt, taskTotal == 0 ? "" : taskDone + "/" + taskTotal + " xong");
-                rv.setViewVisibility(R.id.snone, taskTotal == 0 ? android.view.View.VISIBLE : android.view.View.GONE);
+                rv.setTextViewText(R.id.scnt, running == 0 ? "" : running + " việc");
+                return rv;
+            }
+            if (k == GROUP) {
+                RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_group_row);
+                rv.setTextViewText(R.id.gname, t.optString("name"));
+                rv.setTextViewText(R.id.gcnt, String.valueOf(t.optInt("n")));
+                rv.setViewVisibility(R.id.gnone, t.optInt("n") == 0 ? android.view.View.VISIBLE : android.view.View.GONE);
                 return rv;
             }
             boolean daily = k == DAILY;
             boolean done = daily ? today.equals(t.optString("doneOn")) : "done".equals(t.optString("status", "todo"));
             String title = t.optString("title", "").trim();
-            SpannableString s = new SpannableString(title.isEmpty() ? "(chưa đặt tên)" : title);
+            String shown = title.isEmpty() ? "(chưa đặt tên)" : title;
+            if (!daily && BgSync.starred(t)) shown = "★ " + shown;
+            SpannableString s = new SpannableString(shown);
             if (done) s.setSpan(new StrikethroughSpan(), 0, s.length(), 0);
             RemoteViews rv = new RemoteViews(c.getPackageName(), daily ? R.layout.widget_daily_row : R.layout.widget_task_row);
             if (daily) {
                 int n = 0; for (int i = 0; i <= pos; i++) if (kinds.get(i) == DAILY) n++;
                 rv.setTextViewText(R.id.stt, String.valueOf(n));
             } else {
-                rv.setTextViewText(R.id.tm, hm(t.optLong("start", 0)) + "\n" + hm(t.optLong("end", 0) >= 1440 ? 1439 : t.optLong("end", 0)));
+                Calendar d = Calendar.getInstance();
+                d.setTimeInMillis(t.optLong("dl"));
+                boolean midnight = d.get(Calendar.HOUR_OF_DAY) == 0 && d.get(Calendar.MINUTE) == 0;
+                if (midnight) d.add(Calendar.DAY_OF_MONTH, -1);                      // 24:00 thuộc ngày trước
+                String at = midnight ? "24:00" : hm(d.get(Calendar.HOUR_OF_DAY) * 60L + d.get(Calendar.MINUTE));
+                rv.setTextViewText(R.id.tm, at + "\n" + d.get(Calendar.DAY_OF_MONTH) + "/" + (d.get(Calendar.MONTH) + 1));
             }
             rv.setTextViewText(R.id.name, s);
             rv.setTextColor(R.id.name, done || title.isEmpty() ? Color.parseColor("#7FA39E") : Color.parseColor("#E0F2F1"));
@@ -84,7 +110,7 @@ public class DailyWidgetService extends RemoteViewsService {
         }
 
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return 3; }
+        @Override public int getViewTypeCount() { return 4; }
         @Override public long getItemId(int pos) { return pos; }
         @Override public boolean hasStableIds() { return false; }
     }

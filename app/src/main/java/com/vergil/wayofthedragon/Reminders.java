@@ -38,7 +38,28 @@ final class Reminders {
      */
     @SuppressWarnings("deprecation")
     private static Notification.Builder pin(Notification.Builder b) {
-        return b.setWhen(System.currentTimeMillis() + 365L * 24 * 3600 * 1000).setShowWhen(false).setPriority(Notification.PRIORITY_MAX);
+        return pin(b, System.currentTimeMillis(), false);
+    }
+
+    /** Trong các thông báo của app: "Ưu tiên" đứng trước, rồi hạn gần nhất trước (when càng lớn càng đứng trên). */
+    @SuppressWarnings("deprecation")
+    private static Notification.Builder pin(Notification.Builder b, long dl, boolean star) {
+        long when = 4102444800000L - dl + (star ? 1000000000000L : 0);          // vẫn luôn nằm ở tương lai
+        String key = (star ? "0" : "1") + String.format(java.util.Locale.US, "%013d", Math.max(0, dl));
+        return b.setWhen(when).setShowWhen(false).setSortKey(key).setPriority(Notification.PRIORITY_MAX);
+    }
+
+    /** Mục đã lưu của một khoá nhắc (null nếu không có). */
+    private static JSONObject entry(Context c, String key) {
+        try {
+            JSONArray a = new JSONArray(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LIST, "[]"));
+            for (int n = 0; n < a.length(); n++) if (key.equals(a.getJSONObject(n).optString("k"))) return a.getJSONObject(n);
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private static String mark(JSONObject o) {
+        return o.optLong("dl") + "|" + o.optInt("star") + "|" + o.optString("title") + "|" + o.optString("text");
     }
 
     private static Intent intentFor(Context c, String key) {
@@ -140,7 +161,10 @@ final class Reminders {
                 String key = o.getString("k");
                 boolean ongoing = o.optBoolean("ongoing", false);
                 if (ongoing && at <= now && now < until) {                 // đang diễn ra
-                    if (!isShowing(nm, key.hashCode())) {
+                    SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                    boolean changed = !mark(o).equals(sp.getString("mark_" + key, ""));      // đổi ưu tiên / hạn / tên: vẽ lại
+                    if (changed) sp.edit().putString("mark_" + key, mark(o)).apply();
+                    if (changed || !isShowing(nm, key.hashCode())) {
                         show(c, key.hashCode(), o.optString("title", ""), o.optString("text", ""), true, o.optString("tid", ""), until, true);
                     }
                     continue;
@@ -270,7 +294,9 @@ final class Reminders {
         } else {
             b.setAutoCancel(true);
         }
-        pin(b);
+        JSONObject e = tid == null || tid.isEmpty() ? null : entry(c, tid + ":s");
+        if (e != null && e.optLong("dl") > 0) pin(b, e.optLong("dl"), e.optInt("star") == 1);
+        else pin(b);
         nm.notify(nid, b.build());
     }
 
