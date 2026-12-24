@@ -1521,14 +1521,21 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
-const APP_VER="4.1.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
+const APP_VER="4.2.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
 $("appVer").textContent="v."+APP_VER;
 const LS_TOKEXP="wotd.tokexp.v1";   // "YYYY-MM-DD" hoặc "never" (token không có hạn); trống = chưa khai báo
 const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return v==="never"||/^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; };
 const tokExp=()=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(tokDate()); return m?new Date(+m[1],+m[2]-1,+m[3],23,59,59):null; };  // hết hạn cuối ngày đó; null = không hạn / chưa khai báo
 function setTokExp(v){ if(v!=="never"&&!/^\d{4}-\d{2}-\d{2}$/.test(v)) return; try{ localStorage.setItem(LS_TOKEXP,v); }catch(e){} try{ renderTok(new Date()); }catch(e){} }
 /* GitHub trả ngày hết hạn thật của token trong header (nếu trình duyệt đọc được) */
-function readTokHeader(r){ try{ const v=r&&r.headers&&r.headers.get("github-authentication-token-expiration"); if(!v) return;
+function readTokHeader(r){ try{ const h=r&&r.headers; if(!h) return;
+  /* app PC gắn x-wotd-token-expiry (ngày hết hạn hoặc "never"); APK hỏi GitHub qua native. Trình duyệt web không được GitHub cho đọc ngày này. */
+  setTokFromGitHub(h.get("x-wotd-token-expiry")||h.get("github-authentication-token-expiration"));
+  if(NATIVE&&typeof NATIVE.checkTokenExpiry==="function"&&r.ok&&gh&&gh.token&&tokAsked!==gh.token){ tokAsked=gh.token; NATIVE.checkTokenExpiry(gh.token); }
+}catch(e){} }
+let tokAsked="";
+window.__wotdTok=v=>setTokFromGitHub(v);
+function setTokFromGitHub(v){ try{ if(!v) return; if(v==="never") return setTokExp("never");
   const d=new Date(v.replace(" UTC","Z").replace(" ","T")); if(isNaN(d)) return;
   const l=new Date(d.getTime()+7*36e5), p=n=>String(n).padStart(2,"0");   // theo giờ Việt Nam
   setTokExp(`${l.getUTCFullYear()}-${p(l.getUTCMonth()+1)}-${p(l.getUTCDate())}`); }catch(e){} }

@@ -1,7 +1,7 @@
 // Way of the Dragon - ban PC portable (Electron). Chay truc tiep file .exe, khong can cai dat.
 // Du lieu (localStorage, token dong bo, cua so) luu canh file .exe trong thu muc "WayOfTheDragon-Data".
 // Giao dien tu cap nhat tu GitHub Pages (giong ban APK): khi co ban moi se tai ve va tu tai lai luc ban khong dang go.
-const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
@@ -72,6 +72,23 @@ function createWindow() {
   win.on("closed", () => { win = null; });
 }
 
+/** GitHub khong cho trang web doc ngay het han token (thieu trong Access-Control-Expose-Headers):
+ *  app PC doc ho va gan vao x-wotd-token-expiry ("never" = token khong co han). */
+function exposeTokenExpiry() {
+  session.defaultSession.webRequest.onHeadersReceived({ urls: ["https://api.github.com/*"] }, (d, cb) => {
+    const h = Object.assign({}, d.responseHeaders);
+    const key = n => Object.keys(h).find(k => k.toLowerCase() === n);
+    const val = n => { const k = key(n); return k ? String(h[k][0]) : ""; };
+    // chi tin cau tra loi thanh cong cua yeu cau co dang nhap (han muc > 60 lan/gio)
+    if ((d.statusCode === 200 || d.statusCode === 304) && Number(val("x-ratelimit-limit")) > 60) {
+      h["x-wotd-token-expiry"] = [val("github-authentication-token-expiration") || "never"];
+      const ex = key("access-control-expose-headers") || "Access-Control-Expose-Headers";
+      h[ex] = [(h[ex] ? h[ex].join(", ") + ", " : "") + "x-wotd-token-expiry"];
+    }
+    cb({ responseHeaders: h });
+  });
+}
+
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: "Xem", submenu: [
@@ -136,7 +153,7 @@ else {
   app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(async () => {
     try { prepareWeb(); } catch (e) { log("prepareWeb: " + (e && e.stack || e)); entry = path.join(bundled, "index.html"); }   // loi chep: chay thang ban di kem
-    try { buildMenu(); createWindow(); }
+    try { exposeTokenExpiry(); buildMenu(); createWindow(); }
     catch (e) { log("startup: " + (e && e.stack || e)); dialog.showErrorBox("Way of the Dragon", "Không khởi động được: " + (e && e.message || e) + "\nChi tiết: " + path.join(dataDir, "log.txt")); app.quit(); return; }
     setTimeout(tick, 3000); setInterval(tick, 60000);
     app.on("activate", () => { if (!win) createWindow(); });

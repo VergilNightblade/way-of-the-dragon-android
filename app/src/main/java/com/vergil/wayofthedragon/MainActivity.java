@@ -448,6 +448,31 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Hỏi GitHub hạn của token (trang web không được phép đọc header này). Trả về window.__wotdTok(ngày | "never"). */
+        @JavascriptInterface
+        public void checkTokenExpiry(final String token) {
+            if (token == null || token.isEmpty()) return;
+            new Thread(() -> {
+                java.net.HttpURLConnection h = null;
+                try {
+                    h = (java.net.HttpURLConnection) new java.net.URL("https://api.github.com/rate_limit").openConnection();
+                    h.setInstanceFollowRedirects(false);
+                    h.setConnectTimeout(8000);
+                    h.setReadTimeout(8000);
+                    h.setRequestProperty("Authorization", "Bearer " + token);
+                    h.setRequestProperty("Accept", "application/vnd.github+json");
+                    h.setRequestProperty("User-Agent", "WayOfTheDragon-Android");
+                    if (h.getResponseCode() != 200) return;
+                    String v = h.getHeaderField("github-authentication-token-expiration");
+                    final String js = "window.__wotdTok&&window.__wotdTok(" + JSONObject.quote(v == null ? "never" : v) + ")";
+                    runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+                } catch (Exception ignored) {
+                } finally {
+                    if (h != null) h.disconnect();
+                }
+            }).start();
+        }
+
         /** JSON {notif, exact, battery}: true khi mỗi điều kiện chạy ngầm đã đạt. */
         @JavascriptInterface
         public String bgStatus() {
