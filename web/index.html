@@ -469,6 +469,7 @@ html.phone .page{padding-bottom:calc(24px + var(--tokh) + env(safe-area-inset-bo
 .appver{margin-left:8px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}.appver::before{content:"· "}
 @media (max-width:420px){.tokf{font-size:11.5px}.appver{margin-left:5px;font-size:10.5px}}
 @media (max-width:340px){.tokf{font-size:10.5px}.appver{font-size:10px}}
+.row.star .ti::before,.mrow.star .ti::before{content:"★ ";color:#e0a526}
 .tkrow{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--ink);cursor:pointer}.tkrow input{width:18px;height:18px;accent-color:var(--t300)}
 .popcard input[type=date]{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.2));background:var(--bg);color:var(--ink);font:inherit}.popcard input[type=date]:disabled{opacity:.4}
 .tokf.warn{color:#e0a526}.tokf.bad{color:var(--bad)}
@@ -738,6 +739,7 @@ html.phone .gdlg{max-height:calc(100% - 110px)}
       <input id="fEnd" type="time" step="300" required aria-label="Giờ kết thúc">
     </div>
     <div class="fhint" id="fSpan"></div>
+    <label class="tkrow" id="fStarL"><input type="checkbox" id="fStar"> Ưu tiên</label>
     <div class="more" id="fMore">
       <label class="fld" for="fNote" id="fNoteL">Ghi chú<textarea id="fNote" rows="2" maxlength="1000"></textarea></label>
     </div>
@@ -794,7 +796,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(
 const today = () => dstr(new Date());
 const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"").slice(0,140),start:Math.max(0,Math.min(1439,+t.start|0)),
   end:Math.max(1,Math.min(1440,+t.end|0)),cat:CATS[t.cat]?t.cat:"personal",status:STATUS[t.status]?t.status:"todo",
-  note:String(t.note||"").slice(0,1000),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0,...(t.spend?{spend:1,...([1,2,3].includes(+t.ctype)?{ctype:+t.ctype}:{})}:{}),...(t.daily?{daily:1,doneOn:/^\d{4}-\d{2}-\d{2}$/.test(t.doneOn||"")?t.doneOn:""}:{})}:{})});
+  note:String(t.note||"").slice(0,1000),...(t.star&&!t.shop?{star:1}:{}),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0,...(t.spend?{spend:1,...([1,2,3].includes(+t.ctype)?{ctype:+t.ctype}:{})}:{}),...(t.daily?{daily:1,doneOn:/^\d{4}-\d{2}-\d{2}$/.test(t.doneOn||"")?t.doneOn:""}:{})}:{})});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
 /* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
@@ -964,6 +966,10 @@ const dayGap=(d,e)=>{ const td=today(), last=e&&e>d?e:d; if(d<=td&&td<=last) ret
 const prioCmp=(a,b)=>{ const ga=a.date?dayGap(a.date,a.endDate):1e9, gb=b.date?dayGap(b.date,b.endDate):1e9;
   if(ga!==gb) return ga-gb; const fa=a.date>=today()?0:1, fb=b.date>=today()?0:1; if(fa!==fb) return fa-fb;
   return (a.date||"").localeCompare(b.date||"")||(a.start||0)-(b.start||0)||(a.ord||0)-(b.ord||0); };
+/* Sắp xếp: việc "Ưu tiên" lên trên cùng; trong mỗi nhóm hạn chót gần nhất trước, xa nhất sau */
+const dueKey=t=>(t.endDate||t.date)+String(t.end).padStart(4,"0");
+const byDue=(a,b)=>dueKey(a).localeCompare(dueKey(b));
+const starCmp=(a,b)=>(b.star?1:0)-(a.star?1:0)||byDue(a,b);
 const dayTasks = d => [...tasks.values()].filter(t=>!t.deleted && !t.shop && t.date===d).sort((a,b)=>a.start-b.start||a.end-b.end);
 function isLate(t){
   if (t.status==="done"||t.status==="skip") return false;
@@ -1023,8 +1029,7 @@ function renderGrp(){
   if(!list.length){ $("gList").innerHTML=`<li class="none">${openGrp==="all"?"Đã xong hết mọi việc.":openGrp==="done"?"Chưa có việc nào xong.":"Không có việc nào."}</li>`; return; }
   let h="", last="";
   if(openGrp==="all"){
-    const due=t=>`${t.endDate||t.date} ${String(t.end).padStart(4,"0")}`;
-    swClose(); $("gList").innerHTML=[...list].sort((a,b)=>due(a).localeCompare(due(b))).map(t=>`<li class="mrow cmp ro ${t.status}" style="--cat:var(${CATS[t.cat].v})"><button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Đánh dấu hoàn thành: ${esc(t.title)}"></button><span class="ti">${esc(t.title)}</span>${dlTag(t,isLate(t))}</li>`).join(""); return;
+    swClose(); $("gList").innerHTML=[...list].sort(starCmp).map(t=>`<li class="mrow cmp ro ${t.status}${t.star?" star":""}" style="--cat:var(${CATS[t.cat].v})"><button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Đánh dấu hoàn thành: ${esc(t.title)}"></button><span class="ti">${esc(t.title)}</span>${dlTag(t,isLate(t))}</li>`).join(""); return;
   }
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
@@ -1068,7 +1073,7 @@ function renderList(){
   }
   const sep = () => "";                                  // bỏ dòng "giờ bây giờ" + thanh ngang
   const rows = (arr, showCat) => {
-    arr=[...arr.filter(t=>t.status!=="done"),...arr.filter(t=>t.status==="done")];   // việc đã xong chuyển xuống cuối bảng (giữ thứ tự giờ trong mỗi nhóm)
+    arr=[...arr.filter(t=>t.status!=="done").sort(starCmp),...arr.filter(t=>t.status==="done").sort(starCmp)];   // việc đã xong chuyển xuống cuối bảng (giữ thứ tự giờ trong mỗi nhóm)
     let h="", sepDone=!isToday;
     for(const t of arr){
       if(!sepDone && t.start>nm){ h+=sep(); sepDone=true; }
@@ -1076,7 +1081,7 @@ function renderList(){
       const st = cur?`<span class="st cur">còn ${dur(t.end-nm)}</span>` : late?`<span class="st late">Trễ</span>` :
         `<span class="st">${t.status==="todo"?dur(t.end-t.start):STATUS[t.status]}</span>`;
       const sub = showCat ? `<small><i></i>${CATS[t.cat].label}${t.note?" · "+esc(t.note):""}</small>` : (t.note?`<small>${esc(t.note)}</small>`:"");
-      h+=`<li class="row ${t.status}${cur?" cur":""}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})${cur?`;--fd:${Math.max(0,Math.min(100,Math.round((nm-t.start)*1000/Math.max(1,t.end-t.start))/10))}`:""}">
+      h+=`<li class="row ${t.status}${t.star?" star":""}${cur?" cur":""}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})${cur?`;--fd:${Math.max(0,Math.min(100,Math.round((nm-t.start)*1000/Math.max(1,t.end-t.start))/10))}`:""}">
         <button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
         <span class="tm">${hm(t.start)}–${hm(t.end)}</span>
         <span class="ti">${esc(t.title)}${sub}</span>${st}</li>`;
@@ -1172,7 +1177,7 @@ const fmtD = ds => { const d=pdate(ds); return `${WD[d.getDay()]} ${d.getDate()}
 /* hạn chót gọn: "17:00 · 24/12" */
 const dlTag=(t,late)=>`<span class="dl${late?" late":""}">${t.end>=1440?"24:00":hm(t.end)} · ${fmtDM(t.endDate||t.date)}</span>`;
 function mrow(t,extra){
-  return `<li class="mrow ${t.status}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
+  return `<li class="mrow ${t.status}${t.star?" star":""}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
     <span class="d">${fmtD(t.date)} · ${hm(t.start)}–${hm(t.end)}</span><span class="ti">${esc(t.title)}</span>${extra}</li>`;
 }
 /* Chỉ bản web (laptop): khoảng trống dưới ô "Công việc" liệt kê mọi việc chưa xong, từ hiện tại tới tương lai, kèm hạn chót */
@@ -1185,10 +1190,10 @@ function renderAll(){
   const arr=mergedTasks().filter(t=>(t.status==="todo"||t.status==="doing")&&dl(t)>now)
     .sort((a,b)=>dl(a)-dl(b)||ts(a.date,a.start)-ts(b.date,b.start));   // hạn chót sớm nhất lên trên cùng (cả hai phần)
   /* chia hai phần: đang diễn ra / sắp tới; mỗi dòng chỉ ghi hạn (giờ + ngày), không ghi số giờ còn lại hay sắp tới */
-  const MAX=40, running=arr.filter(t=>ts(t.date,t.start)<=now), coming=arr.filter(t=>ts(t.date,t.start)>now).slice(0,MAX), more=arr.length-running.length-coming.length;
-  const rowOf=(t,run)=>`<li class="mrow cmp${run?" cur":""} ${t.status}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="Đánh dấu xong: ${esc(t.title)}"></button><span class="ti">${esc(t.title)}</span>${dlTag(t,false)}</li>`;
+  const MAX=40, top=arr.filter(t=>t.star), rest=arr.filter(t=>!t.star), running=rest.filter(t=>ts(t.date,t.start)<=now), coming=rest.filter(t=>ts(t.date,t.start)>now).slice(0,MAX), more=arr.length-top.length-running.length-coming.length;
+  const rowOf=(t,run)=>`<li class="mrow cmp${run?" cur":""} ${t.status}${t.star?" star":""}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="Đánh dấu xong: ${esc(t.title)}"></button><span class="ti">${esc(t.title)}</span>${dlTag(t,false)}</li>`;
   const sec=(label,list,run,none)=>`<li class="asub">${label}<span>${list.length?list.length+" việc":""}</span></li>`+(list.length?list.map(t=>rowOf(t,run)).join(""):`<li class="none">${none}</li>`);
-  ul.innerHTML = sec("Công việc đang diễn ra",running,true,"Không có việc đang diễn ra.")+sec("Công việc sắp tới",coming,false,"Không có việc sắp tới.")+(more>0?`<li class="none">… và ${more} việc nữa</li>`:"");
+  ul.innerHTML = (top.length?sec("Ưu tiên",top,false,""):"")+sec("Công việc đang diễn ra",running,true,"Không có việc đang diễn ra.")+sec("Công việc sắp tới",coming,false,"Không có việc sắp tới.")+(more>0?`<li class="none">… và ${more} việc nữa</li>`:"");
   $("alSub").textContent = arr.length?arr.length+" việc":"";
 }
 function renderPage(){
@@ -1204,7 +1209,7 @@ function renderPage(){
   $("pageHead").style.setProperty("--cat",`var(${CATS[filter].v})`);
   $("pageTitle").textContent=CATS[filter].label;
   const open=mine.filter(t=>t.date>=td&&t.status!=="done"&&t.status!=="skip").length;
-  const back=mine.filter(t=>t.date<td&&isLate(t)).sort((a,b)=>b.date.localeCompare(a.date)||a.start-b.start);
+  const back=mine.filter(t=>t.date<td&&isLate(t)).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||(a.star?byDue(a,b):0)||b.date.localeCompare(a.date)||a.start-b.start);
   $("pageSub").textContent=`${mine.filter(t=>t.status==="done").length} việc đã xong · ${open} việc đang chờ · ${back.length} tồn đọng`;
   $("blSub").textContent = back.length ? `${back.length} việc chưa xong` : "";
   $("backlog").innerHTML = back.length ? back.slice(0,30).map(t=>mrow(t,`<span class="st late">trễ ${Math.round((pdate(td)-pdate(t.date))/864e5)} ngày</span>`)).join("")
@@ -1402,7 +1407,7 @@ function openDlg(t,view){
   if(!isNew){ const ch=chainOf(editing); if(ch.length>1){ const f=ch[0], l=ch[ch.length-1];
     editing={...f}; editing.chain=ch.map(x=>x.id); sd=f.date; ed=l.date; $("fStart").value=hm(f.start); $("fEnd").value=l.end>=1440?"23:59":hm(l.end); $("fTitle").value=f.title; } }
   $("fSDate").value=sd; $("fEDate").value=ed; lastSDate=sd; spanHint();
-  $("fSub").value=subOf(editing); setCat(editing.cat); $("fNote").value=editing.note||"";
+  $("fSub").value=subOf(editing); setCat(editing.cat); $("fNote").value=editing.note||""; $("fStar").checked=!!editing.star;
   $("fMore").hidden=isNew;
   $("fDel").hidden=isNew; $("fDel").textContent="Xoá"; delArmed=false; $("fErr").textContent="";
   $("modal").hidden=false;
@@ -1420,7 +1425,7 @@ $("dlg").addEventListener("submit",e=>{
   if(!sd||!ed||!$("fStart").value||!$("fEnd").value){ $("fErr").textContent="Chọn đủ ngày và giờ bắt đầu, kết thúc."; return; }
   const s=toMin($("fStart").value), e0=toMin($("fEnd").value), en=e0===1439?1440:e0, days=dayDiff(sd,ed);
   if(days<0 || (days===0 && !(en>s))){ $("fErr").textContent="Thời điểm kết thúc phải sau thời điểm bắt đầu."; return; }
-  const base={title,cat:$("fCat").value,sub:SUBS_BY[$("fCat").value]?$("fSub").value:undefined,status:editing.status,note:$("fNote").value.trim()};
+  const base={title,cat:$("fCat").value,sub:SUBS_BY[$("fCat").value]?$("fSub").value:undefined,status:editing.status,note:$("fNote").value.trim(),star:$("fStar").checked?1:undefined};
   const old=editing.chain||[]; delete editing.chain;
   const dels=[]; for(const id of old){ const x=tasks.get(id); if(x&&id!==editing.id) dels.push({...x,deleted:true}); }
   if(days>0){ const batch=[]; const grp=editing.grp||uid();
@@ -1519,7 +1524,7 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
-const APP_VER="4.4.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
+const APP_VER="4.5.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
 $("appVer").textContent="v."+APP_VER;
 const LS_TOKEXP="wotd.tokexp.v1";   // "YYYY-MM-DD" hoặc "never" (token không có hạn); trống = chưa khai báo
 const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return v==="never"||/^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; };
