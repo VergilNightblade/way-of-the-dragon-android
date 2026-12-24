@@ -433,6 +433,10 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
 .mrow .st.late{color:var(--bad);font-weight:600}
 .mrow.cur{background:color-mix(in oklab,var(--t300) 12%,transparent)}
 .mrow.done .ti{text-decoration:line-through;color:var(--muted)}.mrow.done .ck{background:var(--good);border-color:var(--good);color:#fff}
+.mrow.cmp{grid-template-columns:24px minmax(0,1fr) auto;gap:10px;padding:7px 12px}
+.mrow.cmp .ck{grid-row:1;width:22px;height:22px;min-width:0;min-height:0;margin:0;position:relative}.mrow.cmp .ck::after{content:"";position:absolute;inset:-8px}
+.mrow.cmp .ti{grid-column:2;grid-row:1;font-size:14px;line-height:1.3}
+.mrow.cmp .dl{grid-column:3;grid-row:1;font:12px var(--f-mono);color:var(--muted);white-space:nowrap}.mrow.cmp .dl.late{color:var(--bad);font-weight:600}
 .none{padding:16px;color:var(--muted);font-size:14px;text-align:center}
 </style>
 <section class="sec" id="allSec" aria-labelledby="alT">
@@ -1019,6 +1023,10 @@ function renderGrp(){
   else $("gSub").textContent = openGrp==="all" ? `${list.length} việc chưa xong` : openGrp==="done" ? `${list.length} việc đã xong` : `${list.length} việc · ${fmtH(hrs)}`;
   if(!list.length){ $("gList").innerHTML=`<li class="none">${openGrp==="all"?"Đã xong hết mọi việc.":openGrp==="done"?"Chưa có việc nào xong.":"Không có việc nào."}</li>`; return; }
   let h="", last="";
+  if(openGrp==="all"){
+    const due=t=>`${t.endDate||t.date} ${String(t.end).padStart(4,"0")}`;
+    swClose(); $("gList").innerHTML=[...list].sort((a,b)=>due(a).localeCompare(due(b))).map(t=>`<li class="mrow cmp ro ${t.status}" style="--cat:var(${CATS[t.cat].v})"><button class="ck" type="button" data-done="${esc(t.id)}" aria-label="Đánh dấu hoàn thành: ${esc(t.title)}"></button><span class="ti">${esc(t.title)}</span>${dlTag(t,isLate(t))}</li>`).join(""); return;
+  }
   for(const t of list){
     if(t.date!==last){ last=t.date; h+=`<li class="gday">${fmtD(t.date)}${t.date===today()?" · hôm nay":""}</li>`; }
     const ro=openGrp==="all"||openGrp==="done", isD=openGrp==="done";
@@ -1162,6 +1170,8 @@ function renderDrawer(){
   renderSync();
 }
 const fmtD = ds => { const d=pdate(ds); return `${WD[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`; };
+/* hạn chót gọn: "17:00 · 24/12" */
+const dlTag=(t,late)=>`<span class="dl${late?" late":""}">${t.end>=1440?"24:00":hm(t.end)} · ${fmtDM(t.endDate||t.date)}</span>`;
 function mrow(t,extra){
   return `<li class="mrow ${t.status}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="${t.status==="done"?"Bỏ đánh dấu xong":"Đánh dấu xong"}: ${esc(t.title)}">${t.status==="done"?"✓":""}</button>
     <span class="d">${fmtD(t.date)} · ${hm(t.start)}–${hm(t.end)}</span><span class="ti">${esc(t.title)}</span>${extra}</li>`;
@@ -1177,10 +1187,7 @@ function renderAll(){
     .sort((a,b)=>dl(a)-dl(b)||ts(a.date,a.start)-ts(b.date,b.start));   // hạn chót sớm nhất lên trên cùng (cả hai phần)
   /* chia hai phần: đang diễn ra / sắp tới; mỗi dòng chỉ ghi hạn (giờ + ngày), không ghi số giờ còn lại hay sắp tới */
   const MAX=40, running=arr.filter(t=>ts(t.date,t.start)<=now), coming=arr.filter(t=>ts(t.date,t.start)>now).slice(0,MAX), more=arr.length-running.length-coming.length;
-  const rowOf=(t,run)=>{ const st=`<span class="st${run?" cur":""}">hạn ${t.end>=1440?"24:00":hm(t.end)}<small>${fmtDM(t.endDate||t.date)}</small></span>`;
-    let h=mrow(t,st).replace('<li class="mrow','<li class="mrow'+(run?" cur":""));
-    if(t.chain) h=h.replace(/<span class="d">[^<]*<\/span>/,`<span class="d">${fmtD(t.date)} · ${hm(t.start)} → ${fmtDM(t.endDate)} ${t.end>=1440?"24:00":hm(t.end)}</span>`);
-    return h; };
+  const rowOf=(t,run)=>`<li class="mrow cmp${run?" cur":""} ${t.status}" data-id="${esc(t.id)}"><button class="ck" type="button" data-ck="${esc(t.id)}" aria-label="Đánh dấu xong: ${esc(t.title)}"></button><span class="ti">${esc(t.title)}</span>${dlTag(t,false)}</li>`;
   const sec=(label,list,run,none)=>`<li class="asub">${label}<span>${list.length?list.length+" việc":""}</span></li>`+(list.length?list.map(t=>rowOf(t,run)).join(""):`<li class="none">${none}</li>`);
   ul.innerHTML = sec("Công việc đang diễn ra",running,true,"Không có việc đang diễn ra.")+sec("Công việc sắp tới",coming,false,"Không có việc sắp tới.")+(more>0?`<li class="none">… và ${more} việc nữa</li>`:"");
   $("alSub").textContent = arr.length?arr.length+" việc":"";
