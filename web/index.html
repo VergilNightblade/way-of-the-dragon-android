@@ -1521,7 +1521,7 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
-const APP_VER="4.2.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
+const APP_VER="4.3.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
 $("appVer").textContent="v."+APP_VER;
 const LS_TOKEXP="wotd.tokexp.v1";   // "YYYY-MM-DD" hoặc "never" (token không có hạn); trống = chưa khai báo
 const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return v==="never"||/^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; };
@@ -1530,15 +1530,36 @@ function setTokExp(v){ if(v!=="never"&&!/^\d{4}-\d{2}-\d{2}$/.test(v)) return; t
 /* GitHub trả ngày hết hạn thật của token trong header (nếu trình duyệt đọc được) */
 function readTokHeader(r){ try{ const h=r&&r.headers; if(!h) return;
   /* app PC gắn x-wotd-token-expiry (ngày hết hạn hoặc "never"); APK hỏi GitHub qua native. Trình duyệt web không được GitHub cho đọc ngày này. */
-  setTokFromGitHub(h.get("x-wotd-token-expiry")||h.get("github-authentication-token-expiration"));
+  const seen=h.get("x-wotd-token-expiry")||h.get("github-authentication-token-expiration");
+  if(seen) setTokFromGitHub(seen); else if(r.ok) fetchTokInfo();
   if(NATIVE&&typeof NATIVE.checkTokenExpiry==="function"&&r.ok&&gh&&gh.token&&tokAsked!==gh.token){ tokAsked=gh.token; NATIVE.checkTokenExpiry(gh.token); }
 }catch(e){} }
 let tokAsked="";
 window.__wotdTok=v=>setTokFromGitHub(v);
-function setTokFromGitHub(v){ try{ if(!v) return; if(v==="never") return setTokExp("never");
+/* Trình duyệt web không được GitHub cho đọc hạn token: APK/app PC đọc được thì ghi vào wotd-token.json trong repo dữ liệu,
+   bản web đọc lại. Khoá là 12 ký tự đầu của SHA-256(token) nên chỉ khớp đúng token đó; file không chứa token. */
+const TOK_FILE="/contents/wotd-token.json";
+let tokFetched="";
+async function tokKey(){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(gh.token)); return [...new Uint8Array(b)].slice(0,6).map(x=>x.toString(16).padStart(2,"0")).join(""); }
+async function readTokFile(){ const r=await ghFetch(TOK_FILE); if(r.status===404) return {sha:"",data:{v:1,tokens:{}}}; if(!r.ok) return null;
+  const j=await r.json(); let d={}; try{ d=JSON.parse(atob(String(j.content||"").replace(/\s/g,""))); }catch(e){} return {sha:j.sha,data:{v:1,tokens:(d&&d.tokens)||{}}}; }
+async function fetchTokInfo(){ try{
+  if(NATIVE||!cloudOn()||tokFetched===gh.token) return; tokFetched=gh.token;
+  const k=await tokKey(), f=await readTokFile(), e=f&&f.data.tokens[k]; if(e&&e.exp) setTokExp(e.exp);
+}catch(e){} }
+let tokPublished="";
+async function publishTokInfo(exp){ try{
+  if(!cloudOn()) return; const tag=gh.token+"|"+exp; if(tokPublished===tag) return; tokPublished=tag;
+  const k=await tokKey(), f=await readTokFile(); if(!f){ tokPublished=""; return; }
+  if(f.data.tokens[k]&&f.data.tokens[k].exp===exp) return;
+  f.data.tokens[k]={exp,at:new Date().toISOString()};
+  const body={message:"token expiry info",content:btoa(JSON.stringify(f.data))}; if(f.sha) body.sha=f.sha;
+  const r=await ghFetch(TOK_FILE,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); if(!r.ok) tokPublished="";
+}catch(e){ tokPublished=""; } }
+function setTokFromGitHub(v){ try{ if(!v) return; if(v==="never"){ setTokExp("never"); publishTokInfo("never"); return; }
   const d=new Date(v.replace(" UTC","Z").replace(" ","T")); if(isNaN(d)) return;
   const l=new Date(d.getTime()+7*36e5), p=n=>String(n).padStart(2,"0");   // theo giờ Việt Nam
-  setTokExp(`${l.getUTCFullYear()}-${p(l.getUTCMonth()+1)}-${p(l.getUTCDate())}`); }catch(e){} }
+  const exp=`${l.getUTCFullYear()}-${p(l.getUTCMonth()+1)}-${p(l.getUTCDate())}`; setTokExp(exp); publishTokInfo(exp); }catch(e){} }
 function renderTok(now){
   const e=tokExp(), f=$("tokf"), bn=$("tokBn"), never=tokDate()==="never";
   if(!e){ if(bn) bn.hidden=true; f.className="tokf"; $("tokLine").textContent=never?"Token GitHub: không hết hạn":"Token GitHub: chưa khai báo hạn"; return; }
