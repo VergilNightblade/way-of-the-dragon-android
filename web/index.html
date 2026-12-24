@@ -191,7 +191,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
   <p id="pageSub"></p>
 </section>
 <section aria-label="Việc đang diễn ra" id="now" class="now" hidden></section>
-<footer class="tokf" id="tokf" aria-label="Hạn token GitHub"><span id="tokLine">—</span><button class="tokedit" id="tokEdit" type="button">Sửa</button></footer>
+<footer class="tokf" id="tokf" aria-label="Hạn token GitHub"><span id="tokLine">—</span><span class="appver" id="appVer"></span><button class="tokedit" id="tokEdit" type="button">Sửa</button></footer>
 
 <style>
 .wknav{display:flex;align-items:center;gap:4px}
@@ -466,7 +466,9 @@ html.phone .page{padding-bottom:calc(24px + var(--tokh) + env(safe-area-inset-bo
 .tokbn{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--bad);border-radius:14px;background:color-mix(in oklab,var(--bad) 14%,var(--surface));display:grid;gap:6px;font-size:14px;line-height:1.35}
 .tokbn[hidden]{display:none}.tokbn b{color:var(--bad)}.tokbn span{color:var(--ink)}
 .tokbtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.tokbtn .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px}
-.tokf[hidden]{display:none}
+.appver{margin-left:8px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}.appver::before{content:"· "}
+@media (max-width:420px){.tokf{font-size:11.5px}.appver{margin-left:5px;font-size:10.5px}.tokedit{margin-left:6px;padding:3px 7px}}
+@media (max-width:340px){.tokf{font-size:10.5px}.appver{font-size:10px}}
 .tokedit{pointer-events:auto;margin-left:10px;background:none;border:1px solid currentColor;color:inherit;border-radius:8px;font:inherit;font-size:11.5px;line-height:1;padding:3px 9px;cursor:pointer;opacity:.85}.tokedit:hover{opacity:1}
 .tkrow{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--ink);cursor:pointer}.tkrow input{width:18px;height:18px;accent-color:var(--t300)}
 .popcard input[type=date]{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.2));background:var(--bg);color:var(--ink);font:inherit}.popcard input[type=date]:disabled{opacity:.4}
@@ -1519,6 +1521,8 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
+const APP_VER="4.1.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
+$("appVer").textContent="v."+APP_VER;
 const LS_TOKEXP="wotd.tokexp.v1";   // "YYYY-MM-DD" hoặc "never" (token không có hạn); trống = chưa khai báo
 const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return v==="never"||/^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; };
 const tokExp=()=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(tokDate()); return m?new Date(+m[1],+m[2]-1,+m[3],23,59,59):null; };  // hết hạn cuối ngày đó; null = không hạn / chưa khai báo
@@ -1530,8 +1534,7 @@ function readTokHeader(r){ try{ const v=r&&r.headers&&r.headers.get("github-auth
   setTokExp(`${l.getUTCFullYear()}-${p(l.getUTCMonth()+1)}-${p(l.getUTCDate())}`); }catch(e){} }
 function renderTok(now){
   const e=tokExp(), f=$("tokf"), bn=$("tokBn"), never=tokDate()==="never";
-  f.hidden=never; document.documentElement.style.setProperty("--tokh",never?"0px":"28px");   // token không hạn: bỏ hẳn dòng hạn ở cuối trang và phần chừa chỗ cho nó
-  if(!e){ if(bn) bn.hidden=true; f.className="tokf"; $("tokLine").textContent="Token GitHub: chưa khai báo hạn"; return; }
+  if(!e){ if(bn) bn.hidden=true; f.className="tokf"; $("tokLine").textContent=never?"Token GitHub: không hết hạn":"Token GitHub: chưa khai báo hạn"; return; }
   const diff=e-now, ds=`${pad(e.getDate())}/${pad(e.getMonth()+1)}/${e.getFullYear()}`;
   const show=!PREVIEW&&cloudOn()&&diff<2*864e5;   // đồng hồ hiện "còn 1 ngày" trở xuống (hoặc đã hết hạn) → thanh nhắc gia hạn
   if(bn){ bn.hidden=!show; if(show){ $("tokBnT").textContent=diff<=0?"Token GitHub ĐÃ HẾT HẠN":"Token GitHub sắp hết hạn (còn "+(diff<864e5?"dưới 1 ngày":"1 ngày")+")";
