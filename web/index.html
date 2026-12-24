@@ -739,7 +739,6 @@ html.phone .gdlg{max-height:calc(100% - 110px)}
     </div>
     <div class="fhint" id="fSpan"></div>
     <div class="more" id="fMore">
-      <label class="fld" for="fStatus">Trạng thái<select id="fStatus"></select></label>
       <label class="fld" for="fNote" id="fNoteL">Ghi chú<textarea id="fNote" rows="2" maxlength="1000"></textarea></label>
     </div>
     </fieldset>
@@ -1386,7 +1385,6 @@ let lastSDate="";
 $("fSDate").addEventListener("change",()=>{ const sd=$("fSDate").value, ed=$("fEDate").value;
   if(sd && (!ed || ed===lastSDate || ed<sd)) $("fEDate").value=sd; lastSDate=sd; spanHint(); });
 $("fEDate").addEventListener("change",spanHint);
-$("fStatus").innerHTML=Object.entries(STATUS).map(([k,s])=>`<option value="${k}">${s}</option>`).join("");
 function setView(ro){
   $("dlg").classList.toggle("ro",ro); $("fFs").disabled=ro;
   $("fViewActs").hidden=!ro; $("fEditActs").hidden=ro; $("fEdit").hidden=!filter;
@@ -1404,7 +1402,7 @@ function openDlg(t,view){
   if(!isNew){ const ch=chainOf(editing); if(ch.length>1){ const f=ch[0], l=ch[ch.length-1];
     editing={...f}; editing.chain=ch.map(x=>x.id); sd=f.date; ed=l.date; $("fStart").value=hm(f.start); $("fEnd").value=l.end>=1440?"23:59":hm(l.end); $("fTitle").value=f.title; } }
   $("fSDate").value=sd; $("fEDate").value=ed; lastSDate=sd; spanHint();
-  $("fSub").value=subOf(editing); setCat(editing.cat); $("fStatus").value=editing.status; $("fNote").value=editing.note||"";
+  $("fSub").value=subOf(editing); setCat(editing.cat); $("fNote").value=editing.note||"";
   $("fMore").hidden=isNew;
   $("fDel").hidden=isNew; $("fDel").textContent="Xoá"; delArmed=false; $("fErr").textContent="";
   $("modal").hidden=false;
@@ -1422,7 +1420,7 @@ $("dlg").addEventListener("submit",e=>{
   if(!sd||!ed||!$("fStart").value||!$("fEnd").value){ $("fErr").textContent="Chọn đủ ngày và giờ bắt đầu, kết thúc."; return; }
   const s=toMin($("fStart").value), e0=toMin($("fEnd").value), en=e0===1439?1440:e0, days=dayDiff(sd,ed);
   if(days<0 || (days===0 && !(en>s))){ $("fErr").textContent="Thời điểm kết thúc phải sau thời điểm bắt đầu."; return; }
-  const base={title,cat:$("fCat").value,sub:SUBS_BY[$("fCat").value]?$("fSub").value:undefined,status:$("fStatus").value,note:$("fNote").value.trim()};
+  const base={title,cat:$("fCat").value,sub:SUBS_BY[$("fCat").value]?$("fSub").value:undefined,status:editing.status,note:$("fNote").value.trim()};
   const old=editing.chain||[]; delete editing.chain;
   const dels=[]; for(const id of old){ const x=tasks.get(id); if(x&&id!==editing.id) dels.push({...x,deleted:true}); }
   if(days>0){ const batch=[]; const grp=editing.grp||uid();
