@@ -7,7 +7,7 @@
     android:paddingLeft="10dp"
     android:paddingTop="8dp"
     android:paddingRight="8dp"
-    android:paddingBottom="2dp">
+    android:paddingBottom="6dp">
 
     <LinearLayout
         android:id="@+id/clock"
@@ -51,8 +51,6 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="4dp"
-        android:layout_marginLeft="6dp"
-        android:layout_marginRight="6dp"
         android:layout_marginBottom="6dp"
         android:background="#4DB6AC"
         android:orientation="horizontal" />
@@ -87,9 +85,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="4dp"
-        android:layout_marginLeft="6dp"
-        android:layout_marginRight="6dp"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         android:background="#4DB6AC"
         android:orientation="horizontal" />
 </LinearLayout>
