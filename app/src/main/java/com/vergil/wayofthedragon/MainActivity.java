@@ -81,6 +81,8 @@ public class MainActivity extends Activity {
     private UpdateBar bar;
     private TextView pct;
     private boolean splashDone = false;
+    private boolean edge = false;                        // trang đã tự chừa mép: vẽ tràn toàn màn hình
+    private int insTop, insBottom, insIme;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -88,6 +90,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().setStatusBarColor(TEAL);
         getWindow().setNavigationBarColor(Color.BLACK);
+        if (Build.VERSION.SDK_INT >= 30) fullScreen();
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -150,6 +153,39 @@ public class MainActivity extends Activity {
             startupUpdate();
         } else {
             web.loadUrl(START_URL);
+        }
+    }
+
+    /** Vẽ tràn cả vùng camera và thanh điều hướng; thanh trạng thái trong suốt, chữ/biểu tượng màu trắng. */
+    @android.annotation.TargetApi(30)
+    @SuppressWarnings("deprecation")
+    private void fullScreen() {
+        android.view.Window w = getWindow();
+        w.setDecorFitsSystemWindows(false);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setStatusBarContrastEnforced(false);
+        w.setNavigationBarContrastEnforced(false);
+        android.view.WindowManager.LayoutParams lp = w.getAttributes();
+        lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        w.setAttributes(lp);
+        android.view.WindowInsetsController ic = w.getDecorView().getWindowInsetsController();
+        if (ic != null) ic.setSystemBarsAppearance(0, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+    }
+
+    /** Trang cũ: chừa dải màu trên/dưới. Trang mới: bỏ dải, gửi chiều cao mép cho trang tự chừa. */
+    private void layoutBars() {
+        if (edge && Build.VERSION.SDK_INT >= 30) {
+            setH(statusPad, 0);
+            boolean kb = insIme > insBottom;
+            setH(navPad, kb ? insIme : 0);                                 // bàn phím mở: vẫn chừa chỗ
+            float d = getResources().getDisplayMetrics().density;
+            web.evaluateJavascript("(function(e){e.classList.add('edge');e.style.setProperty('--nsat','" + Math.round(insTop / d)
+                    + "px');e.style.setProperty('--nsab','" + (kb ? 0 : Math.round(insBottom / d)) + "px')})(document.documentElement)", null);
+        } else {
+            setH(statusPad, insTop);
+            setH(navPad, Math.max(insBottom, insIme));
         }
     }
 
@@ -296,19 +332,17 @@ public class MainActivity extends Activity {
     /** Chừa chỗ cho thanh trạng thái, thanh điều hướng và bàn phím (Android 15 vẽ tràn viền). */
     private void applyInsets(View root) {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top, bottom;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
-                top = bars.top;
-                bottom = Math.max(bars.bottom, ime.bottom);
+                insTop = bars.top;
+                insBottom = bars.bottom;
+                insIme = insets.getInsets(WindowInsets.Type.ime()).bottom;
                 v.setPadding(bars.left, 0, bars.right, 0);
             } else {
-                top = insets.getSystemWindowInsetTop();
-                bottom = insets.getSystemWindowInsetBottom();
+                insTop = insets.getSystemWindowInsetTop();
+                insBottom = insets.getSystemWindowInsetBottom();
             }
-            setH(statusPad, top);
-            setH(navPad, bottom);
+            layoutBars();
             return insets;
         });
     }
@@ -373,6 +407,12 @@ public class MainActivity extends Activity {
 
     /** Các hàm mà trang app gọi qua window.AndroidApp */
     private class Bridge {
+
+        /** Trang báo đã tự chừa mép màn hình (gọi lại mỗi lần trang nạp lại). */
+        @JavascriptInterface
+        public void edgeReady() {
+            ui.post(() -> { if (web != null) { edge = true; layoutBars(); } });
+        }
 
         @JavascriptInterface
         public String readData() {
