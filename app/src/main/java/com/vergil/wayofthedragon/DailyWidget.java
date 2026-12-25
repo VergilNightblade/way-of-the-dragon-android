@@ -70,8 +70,10 @@ public class DailyWidget extends AppWidgetProvider {
         // "THỨ 6, 25/12/2026": thứ ghi sẵn theo hôm nay (vẽ lại lúc nửa đêm), ngày tháng do TextClock tự chạy
         int w = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
         String df = "'" + (w == Calendar.SUNDAY ? "CHỦ NHẬT" : "THỨ " + w) + ", 'dd/MM/yyyy";
-        rv.setCharSequence(R.id.date, "setFormat12Hour", df);
-        rv.setCharSequence(R.id.date, "setFormat24Hour", df);
+        for (int d : new int[]{R.id.date0, R.id.date1, R.id.date2, R.id.date3, R.id.date4, R.id.date5}) {   // 6 khung viền lửa
+            rv.setCharSequence(d, "setFormat12Hour", df);
+            rv.setCharSequence(d, "setFormat24Hour", df);
+        }
 
         Intent svc = new Intent(c, DailyWidgetService.class);
         svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
