@@ -67,6 +67,12 @@ public class DailyWidget extends AppWidgetProvider {
     private static void draw(Context c, AppWidgetManager m, int id) {
         RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_daily);
 
+        // "THỨ 6, 25/12/2026": thứ ghi sẵn theo hôm nay (vẽ lại lúc nửa đêm), ngày tháng do TextClock tự chạy
+        int w = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
+        String df = "'" + (w == Calendar.SUNDAY ? "CHỦ NHẬT" : "THỨ " + w) + ", 'dd/MM/yyyy";
+        rv.setCharSequence(R.id.date, "setFormat12Hour", df);
+        rv.setCharSequence(R.id.date, "setFormat24Hour", df);
+
         Intent svc = new Intent(c, DailyWidgetService.class);
         svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
         svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
@@ -80,6 +86,7 @@ public class DailyWidget extends AppWidgetProvider {
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent po = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         rv.setOnClickPendingIntent(R.id.empty, po);
+        rv.setOnClickPendingIntent(R.id.clock, po);              // bấm đồng hồ: mở app
         m.updateAppWidget(id, rv);
     }
 
