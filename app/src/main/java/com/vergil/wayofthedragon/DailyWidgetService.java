@@ -3,8 +3,11 @@ package com.vergil.wayofthedragon;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.text.SpannableString;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
 import android.text.style.StrikethroughSpan;
+import android.text.style.StyleSpan;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
@@ -96,8 +99,15 @@ public class DailyWidgetService extends RemoteViewsService {
             String title = t.optString("title", "").trim();
             String shown = title.isEmpty() ? "(chưa đặt tên)" : title;
             if (!daily && BgSync.starred(t)) shown = "★ " + shown;
-            SpannableString s = new SpannableString(shown);
+            SpannableStringBuilder s = new SpannableStringBuilder(shown);
             if (done) s.setSpan(new StrikethroughSpan(), 0, s.length(), 0);
+            int streak = daily ? BgSync.streakOf(t) : 0;
+            if (streak > 0) {                                                   // ×n: số ngày liên tục
+                int from = s.length();
+                s.append("  ×").append(String.valueOf(streak));
+                s.setSpan(new ForegroundColorSpan(Color.parseColor("#80E5D8")), from, s.length(), 0);
+                s.setSpan(new StyleSpan(Typeface.BOLD), from, s.length(), 0);
+            }
             RemoteViews rv = new RemoteViews(c.getPackageName(), daily ? R.layout.widget_daily_row : R.layout.widget_task_row);
             if (daily) {
                 int n = 0; for (int i = 0; i <= pos; i++) if (kinds.get(i) == DAILY) n++;

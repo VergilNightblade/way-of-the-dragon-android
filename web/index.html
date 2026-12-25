@@ -296,6 +296,9 @@ html.desk .shtab .c1{width:64px}html.desk .shtab .c2{width:110px}html.desk .shta
 .shtab th:nth-child(5),.shtab td:nth-child(5){text-align:center}
 .shtab th:last-child,.shtab td:last-child{text-align:center}
 .shtab input,.shtab textarea{width:100%;box-sizing:border-box;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--ink);font:inherit;font-size:14px;padding:6px;margin:0;resize:none;overflow:hidden;display:block;line-height:1.3}
+.dnm{display:flex;align-items:center;gap:4px}
+.dnm textarea{flex:1;min-width:0}
+.stk{flex:none;font-weight:700;font-size:14px;color:var(--t300)}
 .shtab input:hover,.shtab textarea:hover{border-color:var(--line)}
 .shtab input:focus,.shtab textarea:focus{outline:none;border-color:var(--t300);background:var(--bg)}
 .shtab input[type=date]{font-size:12px;padding:6px 2px;color:var(--muted);min-width:0}
@@ -796,7 +799,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(
 const today = () => dstr(new Date());
 const clean = t => ({id:String(t.id),date:String(t.date),title:String(t.title||"").slice(0,140),start:Math.max(0,Math.min(1439,+t.start|0)),
   end:Math.max(1,Math.min(1440,+t.end|0)),cat:CATS[t.cat]?t.cat:"personal",status:STATUS[t.status]?t.status:"todo",
-  note:String(t.note||"").slice(0,1000),...(t.star&&!t.shop?{star:1}:{}),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0,...(t.spend?{spend:1,...([1,2,3].includes(+t.ctype)?{ctype:+t.ctype}:{})}:{}),...(t.daily?{daily:1,doneOn:/^\d{4}-\d{2}-\d{2}$/.test(t.doneOn||"")?t.doneOn:""}:{})}:{})});
+  note:String(t.note||"").slice(0,1000),...(t.star&&!t.shop?{star:1}:{}),updatedAt:+t.updatedAt||0,deleted:!!t.deleted,...(t.grp?{grp:String(t.grp).slice(0,40)}:{}),...(SUBS_BY[t.cat]&&SUBS_BY[t.cat][t.sub]?{sub:t.sub}:{}),...(t.shop?{shop:1,price:Math.max(0,Math.round(+t.price||0)),ord:+t.ord||0,code:String(t.code||"").slice(0,16),prio:[1,2,3].includes(+t.prio)?+t.prio:0,...(t.spend?{spend:1,...([1,2,3].includes(+t.ctype)?{ctype:+t.ctype}:{})}:{}),...(t.daily?{daily:1,doneOn:/^\d{4}-\d{2}-\d{2}$/.test(t.doneOn||"")?t.doneOn:"",stk:Math.max(0,Math.round(+t.stk||0))}:{})}:{})});
 
 let tasks = new Map(), viewDate = today(), ready = true, store = null;
 /* ===== Lưu trữ: luôn lưu trên thiết bị trước, sau đó đồng bộ với file data.json trong repo GitHub riêng ===== */
@@ -1240,6 +1243,14 @@ const spendSum=()=>spendItems().reduce((n,t)=>n+(+t.price||0),0);
 function setSpendTot(n){ const el=$("spendTot"); el.textContent=fmtMoney(n); el.classList.toggle("neg",n<0); }
 const dailyItems=()=>[...tasks.values()].filter(t=>t.shop&&t.daily&&!t.deleted).sort((a,b)=>(a.ord||0)-(b.ord||0));
 const dailyDone=t=>t.doneOn===today();
+/* Chuỗi ngày liên tiếp: doneOn = ngày tích gần nhất, stk = số ngày liên tục tính đến ngày đó; bỏ lỡ một ngày thì chuỗi mất */
+const streakOf=t=>t.doneOn===today()||t.doneOn===addDays(today(),-1)?Math.max(1,+t.stk||0):0;
+const streakTxt=t=>streakOf(t)?"×"+streakOf(t):"";
+function dailyToggle(t){
+  const y=addDays(today(),-1), s=streakOf(t);
+  if(!dailyDone(t)) return {...t,doneOn:today(),stk:(t.doneOn===y?s:0)+1};
+  return {...t,doneOn:s>1?y:"",stk:Math.max(0,s-1)};                  // bỏ tích hôm nay: trả về chuỗi của hôm qua
+}
 const TBL={ personal:{box:"shopBox",body:"shopBody",cnt:"shopCnt",unit:"món",show:()=>filter==="personal",items:()=>shopItems("personal"),done:t=>t.status==="done"},
   study:{box:"studyBox",body:"studyBody",cnt:"studyCnt",unit:"mục",show:()=>filter==="study",items:()=>shopItems("study"),done:t=>t.status==="done"},
   work:{box:"workBox",body:"workBody",cnt:"workCnt",unit:"mục",show:()=>filter==="work",items:()=>shopItems("work"),done:t=>t.status==="done"},
@@ -1257,7 +1268,7 @@ function renderBox(cat,force){
   if(cat==="daily"){
     $(m.body).innerHTML=a.map((t,i)=>`<tr data-id="${t.id}" class="${dailyDone(t)?"done":""}">
     <td><span class="n">${i+1}</span></td>
-    <td><textarea rows="1" data-f="title" maxlength="140" aria-label="Tên công việc" placeholder="Tên công việc">${esc(t.title)}</textarea></td>
+    <td><div class="dnm"><textarea rows="1" data-f="title" maxlength="140" aria-label="Tên công việc" placeholder="Tên công việc">${esc(t.title)}</textarea><span class="stk" title="Số ngày hoàn thành liên tiếp">${streakTxt(t)}</span></div></td>
     <td><div class="sk"><button class="ck" type="button" data-f="ck" aria-label="Đánh dấu hoàn thành hôm nay">${dailyDone(t)?"✓":""}</button><button class="shx" type="button" data-f="del" tabindex="-1" aria-label="Xoá dòng này">X</button></div></td></tr>`).join("")
     +`<tr class="add"><td><button class="plus" type="button" id="dailyAdd" aria-label="Thêm dòng mới">+</button></td><td colspan="2"></td></tr>`;
     swClose(); for(const ta of $(m.body).querySelectorAll("textarea")) fitTa(ta);
@@ -1311,7 +1322,7 @@ onBodies("click",e=>{
   }
   const {tr,t}=shopRow(e); if(!t) return; const f=e.target.closest("[data-f]")?.dataset.f;
   if(f==="del"){ swClose(); saveShop({...t,deleted:true}); renderShop(true); return; }
-  if(f==="ck"&&t.daily){ const done=!dailyDone(t); saveShop({...t,doneOn:done?today():""}); tr.classList.toggle("done",done); e.target.closest(".ck").textContent=done?"✓":""; return; }
+  if(f==="ck"&&t.daily){ const nt=dailyToggle(t), done=dailyDone(nt); saveShop(nt); tr.classList.toggle("done",done); e.target.closest(".ck").textContent=done?"✓":""; const sp=tr.querySelector(".stk"); sp.textContent=streakTxt(nt); fitTa(tr.querySelector("textarea")); return; }
   if(f==="ck"){ const done=t.status!=="done"; saveShop({...t,status:done?"done":"todo"}); tr.classList.toggle("done",done); tr.classList.add("fade"); setTimeout(()=>renderShop(true),320); }
 
 });
@@ -1524,7 +1535,7 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
-const APP_VER="4.6.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
+const APP_VER="4.7.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
 $("appVer").textContent="v."+APP_VER;
 const LS_TOKEXP="wotd.tokexp.v1";   // "YYYY-MM-DD" hoặc "never" (token không có hạn); trống = chưa khai báo
 const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return v==="never"||/^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; };

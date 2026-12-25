@@ -321,6 +321,13 @@ final class BgSync {
         return out;
     }
 
+    /** Số ngày hoàn thành liên tiếp của một việc hàng ngày (0 = chưa có hoặc đã bỏ lỡ một ngày). */
+    static int streakOf(JSONObject o) {
+        String td = today(), d = o.optString("doneOn");
+        if (!td.equals(d) && !addDay(td, -1).equals(d)) return 0;
+        return Math.max(1, o.optInt("stk", 0));
+    }
+
     /** Bấm một dòng ở widget: đảo trạng thái xong của hôm nay (chỉ lưu trên máy + đánh dấu chờ đẩy lên GitHub). */
     static void toggleDaily(Context c, String id) {
         synchronized (LOCK) {
@@ -330,7 +337,15 @@ final class BgSync {
                 for (JSONObject o : all) if (id.equals(o.optString("id"))) t = o;
                 if (t == null) return;
                 String td = today();
-                t.put("doneOn", td.equals(t.optString("doneOn")) ? "" : td);
+                String y = addDay(td, -1);
+                int s = streakOf(t);
+                if (td.equals(t.optString("doneOn"))) {                 // bỏ tích hôm nay: trả về chuỗi của hôm qua
+                    t.put("doneOn", s > 1 ? y : "");
+                    t.put("stk", Math.max(0, s - 1));
+                } else {
+                    t.put("stk", (y.equals(t.optString("doneOn")) ? s : 0) + 1);
+                    t.put("doneOn", td);
+                }
                 t.put("updatedAt", System.currentTimeMillis());
                 writeLocal(c, all);
                 SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
