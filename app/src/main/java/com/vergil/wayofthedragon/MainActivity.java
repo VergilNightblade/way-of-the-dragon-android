@@ -289,6 +289,7 @@ public class MainActivity extends Activity {
         ui.post(pollUpdate);
         BgSync.arm(getApplicationContext(), false);
         DailyWidget.refreshAll(getApplicationContext());
+        FlameClock.start(getApplicationContext());
         ui.postDelayed(MainActivity::notifyDataChanged, 400);      // nạp các thay đổi vừa làm từ widget/thông báo
         io.execute(() -> { try { BgSync.flushPendingAsync(getApplicationContext()); } catch (Exception ignored) { } });
     }

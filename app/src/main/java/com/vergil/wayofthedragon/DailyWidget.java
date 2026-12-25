@@ -22,7 +22,12 @@ public class DailyWidget extends AppWidgetProvider {
         for (int id : ids) draw(c, m, id);
         m.notifyAppWidgetViewDataChanged(ids, R.id.list);
         scheduleMidnight(c);
+        FlameClock.start(c);
     }
+
+    @Override public void onEnabled(Context c) { FlameClock.setEnabled(c, true); }      // thêm lại widget: bật lại hiệu ứng
+
+    @Override public void onDisabled(Context c) { FlameClock.stop(c); }
 
     @Override
     public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) {
@@ -37,6 +42,7 @@ public class DailyWidget extends AppWidgetProvider {
             final String tid = i.getStringExtra("id");
             final boolean isTask = "task".equals(i.getStringExtra("kind"));
             if (tid == null || tid.isEmpty()) return;
+            FlameClock.start(c);                                   // bấm widget: chắc chắn được phép bật lại
             final PendingResult pr = goAsync();
             final Context app = c.getApplicationContext();
             new Thread(() -> {
@@ -48,7 +54,7 @@ public class DailyWidget extends AppWidgetProvider {
             }).start();
             return;
         }
-        if (ACT_REFRESH.equals(a)) { refreshAll(c); scheduleMidnight(c); return; }
+        if (ACT_REFRESH.equals(a)) { refreshAll(c); scheduleMidnight(c); FlameClock.start(c); return; }
         super.onReceive(c, i);
     }
 
@@ -70,10 +76,9 @@ public class DailyWidget extends AppWidgetProvider {
         // "THỨ 6, 25/12/2026": thứ ghi sẵn theo hôm nay (vẽ lại lúc nửa đêm), ngày tháng do TextClock tự chạy
         int w = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
         String df = "'" + (w == Calendar.SUNDAY ? "CHỦ NHẬT" : "THỨ " + w) + ", 'dd/MM/yyyy";
-        for (int d : new int[]{R.id.date0, R.id.date1, R.id.date2, R.id.date3, R.id.date4, R.id.date5}) {   // 6 khung viền lửa
-            rv.setCharSequence(d, "setFormat12Hour", df);
-            rv.setCharSequence(d, "setFormat24Hour", df);
-        }
+        rv.setCharSequence(R.id.date, "setFormat12Hour", df);
+        rv.setCharSequence(R.id.date, "setFormat24Hour", df);
+        FlameClock.apply(c, rv);
 
         Intent svc = new Intent(c, DailyWidgetService.class);
         svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);

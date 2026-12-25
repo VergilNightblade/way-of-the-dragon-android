@@ -14,5 +14,6 @@ public class BootReceiver extends BroadcastReceiver {
         BgSync.arm(context, true);
         DailyWidget.refreshAll(context);
         DailyWidget.scheduleMidnight(context);
+        FlameClock.start(context);
     }
 }

@@ -8,8 +8,8 @@ android {
         applicationId "com.vergil.wayofthedragon"
         minSdk 24
         targetSdk 35
-        versionCode 30
-        versionName "4.11"
+        versionCode 31
+        versionName "4.12"
     }
 
     buildTypes {
