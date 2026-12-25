@@ -14,13 +14,29 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="14dp">
+        android:paddingBottom="6dp">
 
-        <LinearLayout
-            android:id="@+id/clock_plain"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_height="wrap_content">
+
+            <TextClock
+                android:id="@+id/time_glow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:format12Hour="HH:mm:ss"
+                android:format24Hour="HH:mm:ss"
+                android:includeFontPadding="false"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:shadowColor="#FF4DB6AC"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="24"
+                android:textColor="#FF4DB6AC"
+                android:textSize="48sp"
+                android:textStyle="bold" />
 
             <TextClock
                 android:id="@+id/time"
@@ -30,13 +46,38 @@
                 android:format12Hour="HH:mm:ss"
                 android:format24Hour="HH:mm:ss"
                 android:includeFontPadding="false"
-                android:shadowColor="#F2000000"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:shadowColor="#FF80CBC4"
                 android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="4"
-                android:textColor="#FFFFFF"
+                android:shadowDy="0"
+                android:shadowRadius="8"
+                android:textColor="#FF4DB6AC"
                 android:textSize="48sp"
                 android:textStyle="bold" />
+        </FrameLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TextClock
+                android:id="@+id/date_glow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:format12Hour="dd/MM/yyyy"
+                android:format24Hour="dd/MM/yyyy"
+                android:includeFontPadding="false"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
+                android:shadowColor="#FF4DB6AC"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="24"
+                android:textColor="#FF4DB6AC"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
             <TextClock
                 android:id="@+id/date"
                 android:layout_width="match_parent"
@@ -45,109 +86,16 @@
                 android:format12Hour="dd/MM/yyyy"
                 android:format24Hour="dd/MM/yyyy"
                 android:includeFontPadding="false"
-                android:shadowColor="#F2000000"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
+                android:shadowColor="#FF80CBC4"
                 android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="4"
-                android:textColor="#FFFFFF"
+                android:shadowDy="0"
+                android:shadowRadius="8"
+                android:textColor="#FF4DB6AC"
                 android:textSize="17sp"
                 android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/clock_fx"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <ViewFlipper
-                android:layout_width="match_parent"
-                android:layout_height="66dp"
-                android:autoStart="true"
-                android:flipInterval="130">
-
-                <ImageView
-                    android:id="@+id/timg0"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/timg1"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/timg2"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/timg3"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/timg4"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/timg5"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-            </ViewFlipper>
-            <ViewFlipper
-                android:layout_width="match_parent"
-                android:layout_height="24dp"
-                android:autoStart="true"
-                android:flipInterval="130">
-
-                <ImageView
-                    android:id="@+id/dimg0"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/dimg1"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/dimg2"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/dimg3"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/dimg4"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-                <ImageView
-                    android:id="@+id/dimg5"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-            </ViewFlipper>
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout

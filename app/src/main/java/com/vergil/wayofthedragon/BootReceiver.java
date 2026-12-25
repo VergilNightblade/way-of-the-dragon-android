@@ -14,6 +14,9 @@ public class BootReceiver extends BroadcastReceiver {
         BgSync.arm(context, true);
         DailyWidget.refreshAll(context);
         DailyWidget.scheduleMidnight(context);
-        FlameClock.start(context);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {               // dọn kênh thông báo của đồng hồ viền lửa (bản 4.12)
+            try { context.getSystemService(android.app.NotificationManager.class).deleteNotificationChannel("clockfx"); }
+            catch (Exception ignored) { }
+        }
     }
 }
