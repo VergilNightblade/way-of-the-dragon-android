@@ -2,79 +2,12 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
+    android:background="@android:color/transparent"
     android:orientation="vertical"
     android:paddingLeft="10dp"
     android:paddingTop="8dp"
     android:paddingRight="8dp"
     android:paddingBottom="6dp">
-
-    <LinearLayout
-        android:id="@+id/hdr"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingBottom="6dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="CÔNG VIỆC HÀNG NGÀY"
-            android:textColor="#E0F2F1"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/cnt"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#7FA39E"
-            android:textSize="14sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
-
-        <TextView
-            android:layout_width="46dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="STT"
-            android:textColor="#7FA39E"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:paddingLeft="4dp"
-            android:text="Tên công việc"
-            android:textColor="#7FA39E"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="60dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="Trạng thái"
-            android:textColor="#7FA39E"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#1B2B28"
-        android:orientation="horizontal" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -85,7 +18,7 @@
             android:id="@+id/list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:divider="#1B2B28"
+            android:divider="#55FFFFFF"
             android:dividerHeight="1dp" />
 
         <TextView
@@ -94,8 +27,12 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:padding="12dp"
-            android:text="Chưa có công việc hàng ngày.\nMở app để thêm."
-            android:textColor="#7FA39E"
+            android:text="Đang tải…"
+            android:shadowColor="#F2000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="#C4E3DE"
             android:textSize="16sp" />
     </FrameLayout>
 </LinearLayout>

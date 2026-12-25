@@ -10,10 +10,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.widget.RemoteViews;
 
-import org.json.JSONObject;
-
 import java.util.Calendar;
-import java.util.List;
 
 /** Widget màn hình chính: bảng "Công việc hàng ngày" (STT – Tên công việc – Trạng thái). Bấm một dòng để đánh dấu xong hôm nay. */
 public class DailyWidget extends AppWidgetProvider {
@@ -69,11 +66,6 @@ public class DailyWidget extends AppWidgetProvider {
 
     private static void draw(Context c, AppWidgetManager m, int id) {
         RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_daily);
-        List<JSONObject> items = BgSync.dailyItems(c);
-        String today = BgSync.today();
-        int done = 0;
-        for (JSONObject o : items) if (today.equals(o.optString("doneOn"))) done++;
-        rv.setTextViewText(R.id.cnt, items.isEmpty() ? "" : done + "/" + items.size() + " xong");
 
         Intent svc = new Intent(c, DailyWidgetService.class);
         svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
@@ -87,7 +79,6 @@ public class DailyWidget extends AppWidgetProvider {
 
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent po = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        rv.setOnClickPendingIntent(R.id.hdr, po);
         rv.setOnClickPendingIntent(R.id.empty, po);
         m.updateAppWidget(id, rv);
     }

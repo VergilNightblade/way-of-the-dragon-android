@@ -26,7 +26,11 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="CÔNG VIỆC ĐANG DIỄN RA"
-            android:textColor="#E0F2F1"
+            android:shadowColor="#F2000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold" />
 
@@ -34,7 +38,11 @@
             android:id="@+id/scnt"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#7FA39E"
+            android:shadowColor="#F2000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="#C4E3DE"
             android:textSize="14sp" />
     </LinearLayout>
 
