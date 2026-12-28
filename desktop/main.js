@@ -1,7 +1,7 @@
 // Way of the Dragon - ban PC portable (Electron). Chay truc tiep file .exe, khong can cai dat.
 // Du lieu (localStorage, token dong bo, cua so) luu canh file .exe trong thu muc "WayOfTheDragon-Data".
 // Giao dien tu cap nhat tu GitHub Pages (giong ban APK): khi co ban moi se tai ve va tu tai lai luc ban khong dang go.
-const { app, BrowserWindow, Menu, shell, dialog, session } = require("electron");
+const { app, BrowserWindow, Menu, Tray, shell, dialog, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
@@ -48,6 +48,38 @@ function prepareWeb() {
 }
 
 let win = null, pendingReload = false, entry = path.join(webDir, "index.html");
+let tray = null, quitting = false;                                // tray: chi co o ban Portable
+
+function showWindow() {
+  if (!win || win.isDestroyed()) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
+
+/** Ban Portable: bam Close / Minimize thi an xuong khay he thong (canh dong ho), thoat han bang menu cua bieu tuong. */
+function createTray() {
+  if (!portableDir) return;
+  try {
+    tray = new Tray(path.join(__dirname, "assets", process.platform === "win32" ? "icon.ico" : "icon.png"));
+    tray.setToolTip("Way of the Dragon");
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: "Mở Way of the Dragon", click: showWindow },
+      { type: "separator" },
+      { label: "Thoát", click: () => app.quit() }
+    ]));
+    tray.on("click", showWindow); tray.on("double-click", showWindow);
+  } catch (e) { tray = null; log("tray: " + (e && e.stack || e)); }   // khong tao duoc khay: dong/thu nho nhu binh thuong
+}
+
+/** An cua so; lan dau thi bao cho biet app van dang chay o dau. */
+function hideToTray() {
+  win.hide();
+  const meta = readJson(metaFile, {});
+  if (!meta.trayHint && tray.displayBalloon) {
+    tray.displayBalloon({ title: "Way of the Dragon vẫn đang chạy", content: "Bấm biểu tượng cạnh đồng hồ để mở lại. Chuột phải → Thoát để tắt hẳn." });
+    meta.trayHint = true; writeJson(metaFile, meta);
+  }
+}
 
 function createWindow() {
   const st = readJson(stateFile, { width: 1366, height: 820 });
@@ -62,11 +94,14 @@ function createWindow() {
   win.loadFile(entry);
   win.webContents.on("did-fail-load", (e, code, desc, url) => { log("did-fail-load " + code + " " + desc + " " + url); if (entry !== path.join(bundled, "index.html")) { entry = path.join(bundled, "index.html"); win.loadFile(entry); } });
   const save = () => {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.isDestroyed() || win.isMinimized()) return;   // thu nho: toa do Windows tra ve khong dung
     const max = win.isMaximized(); const b = max ? (readJson(stateFile, {})) : win.getBounds();
     writeJson(stateFile, { ...b, max });
   };
-  win.on("resize", save); win.on("move", save); win.on("close", save);
+  win.on("resize", save); win.on("move", save);
+  win.on("close", e => { save(); if (tray && !quitting) { e.preventDefault(); hideToTray(); } });
+  win.on("minimize", () => { if (tray) hideToTray(); });
+  win.on("session-end", () => { quitting = true; });              // tat may / dang xuat: khong giu lai
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file:")) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
   win.on("closed", () => { win = null; });
@@ -150,10 +185,11 @@ async function tick() {
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
-  app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on("second-instance", () => { if (app.isReady()) showWindow(); });   // mo file .exe lan nua: hien lai cua so
+  app.on("before-quit", () => { quitting = true; });
   app.whenReady().then(async () => {
     try { prepareWeb(); } catch (e) { log("prepareWeb: " + (e && e.stack || e)); entry = path.join(bundled, "index.html"); }   // loi chep: chay thang ban di kem
-    try { exposeTokenExpiry(); buildMenu(); createWindow(); }
+    try { exposeTokenExpiry(); buildMenu(); createTray(); createWindow(); }
     catch (e) { log("startup: " + (e && e.stack || e)); dialog.showErrorBox("Way of the Dragon", "Không khởi động được: " + (e && e.message || e) + "\nChi tiết: " + path.join(dataDir, "log.txt")); app.quit(); return; }
     setTimeout(tick, 3000); setInterval(tick, 60000);
     app.on("activate", () => { if (!win) createWindow(); });
