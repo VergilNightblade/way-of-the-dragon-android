@@ -369,6 +369,7 @@ html.desk .shtab.st5 .c3,html.desk .shtab.st3 .c3{width:auto}
 .row .ti small{display:block;font-size:12px;color:var(--muted);font-weight:400}
 .row .ti small i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cat);margin-right:6px;vertical-align:0}
 .row .st.late{color:var(--bad);font-weight:600}.row .st.cur{color:var(--accent);font-weight:600}
+.row .st small{display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:1px}
 .row.done .ti{color:var(--muted);text-decoration:line-through}
 .row.skip{opacity:.5}
 .row.cur{background:color-mix(in oklab,var(--t300) 14%,transparent);position:relative}
@@ -1071,9 +1072,25 @@ function renderTiles(){
   $("cgrid").innerHTML=h;
 }
 
+/* Việc chưa xong của các ngày trước: vẫn nằm trong danh sách của hôm nay cho tới khi hoàn thành.
+   Việc nhiều ngày chỉ hiện một dòng; nếu hôm nay đã có đoạn của nó thì không lặp lại. */
+function carried(){
+  const td=today(), open=x=>x.status!=="done"&&x.status!=="skip", seen=new Set(), out=[];
+  const old=[...tasks.values()].filter(t=>!t.deleted&&!t.shop&&t.date&&t.date<td&&open(t)).sort((a,b)=>b.date.localeCompare(a.date)||b.start-a.start);
+  for(const t of old){
+    if(seen.has(t.id)) continue;
+    const ch=chainOf(t); ch.forEach(x=>seen.add(x.id));
+    if(ch.some(x=>x.date===td)) continue;
+    const prev=ch.filter(x=>x.date<td&&open(x)), last=prev[prev.length-1]||t;
+    out.push({...last,carry:prev.map(x=>x.id)});
+  }
+  return out;
+}
+const listTasks = d => d===today() ? [...carried(),...dayTasks(d)] : dayTasks(d);
+
 /* danh sách */
 function renderList(){
-  const all=dayTasks(viewDate), list=filter?all.filter(t=>t.cat===filter):all, isToday=viewDate===today(), nm=nowMin();
+  const all=listTasks(viewDate), list=filter?all.filter(t=>t.cat===filter):all, isToday=viewDate===today(), nm=nowMin();
   if(filter && !SUBS_BY[filter] && all.length && !list.length){ $("list").innerHTML=`<li class="empty">Chưa có ${CATS[filter].label.toLowerCase()} trong ngày này.</li>`; return; }
   if(!list.length && !SUBS_BY[filter]){
     $("list").innerHTML=`<li class="empty">Chưa có việc nào trong ngày này.</li>`;
@@ -1086,7 +1103,7 @@ function renderList(){
     for(const t of arr){
       if(!sepDone && t.start>nm){ h+=sep(); sepDone=true; }
       const cur=isToday&&isCur(t,nm), late=isLate(t);
-      const st = cur?`<span class="st cur">còn ${dur(t.end-nm)}</span>` : late?`<span class="st late">Trễ</span>` :
+      const st = cur?`<span class="st cur">còn ${dur(t.end-nm)}</span>` : t.carry?`<span class="st late">Trễ ${Math.round((pdate(today())-pdate(t.date))/864e5)} ngày<small>từ ${fmtDM(t.date)}</small></span>` : late?`<span class="st late">Trễ</span>` :
         `<span class="st">${t.status==="todo"?dur(t.end-t.start):STATUS[t.status]}</span>`;
       const sub = showCat ? `<small><i></i>${CATS[t.cat].label}${t.note?" · "+esc(t.note):""}</small>` : (t.note?`<small>${esc(t.note)}</small>`:"");
       h+=`<li class="row ${t.status}${t.star?" star":""}${cur?" cur":""}" data-id="${esc(t.id)}" style="--cat:var(${CATS[t.cat].v})${cur?`;--fd:${Math.max(0,Math.min(100,Math.round((nm-t.start)*1000/Math.max(1,t.end-t.start))/10))}`:""}">
@@ -1382,7 +1399,7 @@ onSw("pointerup",swEnd); onSw("pointercancel",swEnd);
 document.addEventListener("pointerdown",e=>{ if(swOpen&&!swOpen.contains(e.target)) swClose(); },true);
 for(const m of Object.values(TBL)) $(m.box).addEventListener("focusout",()=>setTimeout(()=>{ if(swDrag||swOpen) return; if(!$(m.box).contains(document.activeElement)) renderShop(true); },80));
 
-function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); renderTiles(); renderAll(); renderList(); renderShop(); renderWeek(); const all=dayTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
+function render(){ renderGrp(); renderDrawer(); renderPage(); renderNow(); renderTiles(); renderAll(); renderList(); renderShop(); renderWeek(); const all=listTasks(viewDate), n=filter?all.filter(t=>t.cat===filter).length:all.length; $("lsSub").textContent=n?n+" việc":""; }
 
 /* hộp thoại */
 let editing=null, delArmed=false;
@@ -1500,7 +1517,9 @@ document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(!$("mod
 $("list").addEventListener("click",e=>{
   const ap=e.target.closest("[data-addsub]"); if(ap){ const m=viewDate===today()?Math.min(1380,Math.ceil(nowMin()/15)*15):540; openDlg({start:m,end:Math.min(1440,m+60),sub:ap.dataset.addsub}); return; }
   const gc=e.target.closest("[data-gocat]"); if(gc){ go(gc.dataset.gocat); return; }
-  const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(t) saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
+  const ck=e.target.closest("[data-ck]"); if(ck){ const t=tasks.get(ck.dataset.ck); if(!t) return;
+    const c=viewDate===today()&&t.date<viewDate ? carried().find(x=>x.id===t.id) : null;       // việc tồn từ ngày trước: tích là xong cả các đoạn còn dở
+    if(c) saveMany(c.carry.map(id=>({...tasks.get(id),status:"done"}))); else saveTask({...t,status:t.status==="done"?"todo":"done"}); return; }
   const r=e.target.closest(".row"); if(r){ const t=tasks.get(r.dataset.id); if(t) openDlg(t,!filter); }
 });
 $("cgrid").addEventListener("click",e=>{ const b=e.target.closest("[data-cat]"); if(b) openGroup("cat:"+b.dataset.cat); });
@@ -1540,7 +1559,7 @@ $("wkToday").addEventListener("click",()=>{ viewDate=today(); render(); });
 /* đồng hồ thời gian thực: số giây mỗi giây, danh sách cập nhật mỗi phút */
 let lastMin=-1, lastDay=today();
 /* ===== Hạn token GitHub: ngày hết hạn + đếm ngược thời gian thực ===== */
-const APP_VER="4.8.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
+const APP_VER="4.9.0";   // phiên bản giao diện, tăng mỗi lần cập nhật
 $("appVer").textContent="v."+APP_VER;
 const LS_TOKEXP="wotd.tokexp.v1";   // "YYYY-MM-DD" hoặc "never" (token không có hạn); trống = chưa khai báo
 const tokDate=()=>{ let v=""; try{ v=localStorage.getItem(LS_TOKEXP)||""; }catch(e){} return v==="never"||/^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; };
