@@ -173,7 +173,7 @@ async function reloadIfIdle() {
   try {
     const idle = await win.webContents.executeJavaScript(
       "(()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;" +
-      "return !document.querySelector('dialog[open],[role=dialog]:not([hidden]),.modal:not([hidden]),#gModal:not([hidden])');})()");
+      "return !document.querySelector('dialog[open],.modal:not([hidden]),.pop:not([hidden])');})()");
     if (idle) { pendingReload = false; win.webContents.reloadIgnoringCache(); } else pendingReload = true;
   } catch (e) { pendingReload = true; }
 }
