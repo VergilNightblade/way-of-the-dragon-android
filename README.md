@@ -30,6 +30,11 @@ Web: https://vergilnightblade.github.io/way-of-the-dragon-android/
 Mở web hoặc APK → màn **Kết nối** → repo `VergilNightblade/wotd-data` → dán mã truy cập → **Kết nối**.
 Mã chỉ lưu trên thiết bị đó. Không gửi mã cho ai. Mã hết hạn thì tạo mã mới và kết nối lại.
 
+## Nối với app Mộc (APK 4.17+)
+Trong Mộc: **Cài đặt → Điện thoại → Công việc Way of the Dragon** → bấm **Cho phép** ở hộp hỏi. Mộc chỉ đọc
+tên, ngày giờ, trạng thái công việc (không đọc ghi chú, mua sắm, chi tiêu, mã GitHub) và không sửa dữ liệu.
+Muốn thu hồi: gỡ app Mộc, hoặc xoá dữ liệu của Way of the Dragon.
+
 ## APK
 Mỗi thay đổi trên nhánh `main` → workflow **Build APK** tự build và đăng ở **Releases**.
 

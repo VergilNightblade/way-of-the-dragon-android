@@ -12,6 +12,9 @@
     <!-- Chạy ngầm: xin được miễn tối ưu pin để báo thức không bị hệ thống chặn -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Để kiểm tra chữ ký của app Mộc -->
+    <queries><package android:name="vn.lam.avatar" /></queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -29,6 +32,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Nối với app Mộc: chỉ đọc, và phải được người dùng cho phép (xem MocAccess) -->
+        <activity android:name=".MocApproveActivity" android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <provider android:name=".MocProvider" android:authorities="com.vergil.wayofthedragon.moc" android:exported="true" />
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".SyncReceiver" android:exported="false" />

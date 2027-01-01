@@ -109,6 +109,67 @@ final class BgSync {
         }
     }
 
+    /**
+     * Công việc gửi cho app Mộc: 30 ngày trước đến 7 ngày tới, thêm việc hằng ngày. Chỉ đọc.
+     * Không gửi ghi chú, mua sắm hay chi tiêu. Có mạng thì gộp bản mới trên GitHub trước (không ghi gì xuống máy).
+     */
+    static JSONObject forMoc(Context c) throws Exception {
+        Map<String, JSONObject> byId = new HashMap<>();
+        for (JSONObject o : readLocal(c)) byId.put(o.optString("id"), o);
+        long updatedAt = localFile(c).lastModified();
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String repo = sp.getString("repo", ""), path = sp.getString("path", ""), token = sp.getString("token", "");
+        if (!repo.isEmpty() && !token.isEmpty()) {
+            try {
+                HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/" + repo + "/contents/"
+                        + (path.isEmpty() ? "data.json" : path)).openConnection();
+                h.setConnectTimeout(5000); h.setReadTimeout(6000);
+                h.setRequestProperty("Accept", "application/vnd.github.raw+json");
+                h.setRequestProperty("Authorization", "Bearer " + token);
+                h.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+                if (h.getResponseCode() == 200) {
+                    String t = readAll(h.getInputStream()).trim();
+                    JSONArray remote = t.startsWith("[") ? new JSONArray(t) : new JSONObject(t).optJSONArray("tasks");
+                    for (int n = 0; remote != null && n < remote.length(); n++) {
+                        JSONObject o = remote.optJSONObject(n);
+                        if (o == null) continue;
+                        JSONObject cur = byId.get(o.optString("id"));
+                        if (cur == null || o.optLong("updatedAt", 0) > cur.optLong("updatedAt", 0)) byId.put(o.optString("id"), o);
+                    }
+                    if (remote != null) updatedAt = System.currentTimeMillis();
+                }
+            } catch (Exception ignored) { }
+        }
+        java.text.SimpleDateFormat day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        Calendar k = Calendar.getInstance();
+        String today = day.format(k.getTime());
+        k.add(Calendar.DAY_OF_MONTH, -30);
+        String from = day.format(k.getTime());
+        k.add(Calendar.DAY_OF_MONTH, 37);
+        String to = day.format(k.getTime());
+
+        List<JSONObject> picked = new ArrayList<>();
+        for (JSONObject o : byId.values()) {
+            if (o.optBoolean("deleted") || o.optInt("spend") == 1) continue;
+            if (o.optInt("daily") == 1) {
+                picked.add(new JSONObject().put("daily", true).put("title", o.optString("title"))
+                        .put("done", today.equals(o.optString("doneOn"))));
+                continue;
+            }
+            if (o.optInt("shop") == 1) continue;
+            String date = o.optString("date");
+            if (date.compareTo(from) < 0 || date.compareTo(to) > 0) continue;
+            picked.add(new JSONObject().put("date", date).put("start", o.optLong("start")).put("end", o.optLong("end"))
+                    .put("title", o.optString("title")).put("status", o.optString("status", "todo"))
+                    .put("cat", o.optString("cat")).put("star", o.optInt("star") == 1));
+        }
+        Collections.sort(picked, (a, z) -> {
+            int d = a.optString("date").compareTo(z.optString("date"));
+            return d != 0 ? d : Long.compare(a.optLong("start"), z.optLong("start"));
+        });
+        return new JSONObject().put("updatedAt", updatedAt).put("tasks", new JSONArray(picked));
+    }
+
     // ---- bản chuyển sang Java của buildReminders() trong trang app ----
 
     private static long at(String date, long minutes) {
